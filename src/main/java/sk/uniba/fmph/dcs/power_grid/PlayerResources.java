@@ -1,6 +1,7 @@
 package sk.uniba.fmph.dcs.power_grid;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -9,11 +10,15 @@ import java.util.Optional;
 public interface PlayerResources {
 
     /**
-     * Returns the stored resources.
+     * Returns the stored resources as counts by resource type.
+     * <p>
+     * {@link PlayerBoardFacadeImpl#state()} reads these counts directly. Implementations must return an unmodifiable
+     * map so that callers cannot mutate the player's storage.
+     * </p>
      *
-     * @return an unmodifiable list of stored resources
+     * @return an unmodifiable map from resource type to the number of stored units
      */
-    List<Resource> getResources();
+    Map<Resource, Integer> getResources();
 
     /**
      * Removes a power plant after first discarding the given resource tokens, which return to the common pool.

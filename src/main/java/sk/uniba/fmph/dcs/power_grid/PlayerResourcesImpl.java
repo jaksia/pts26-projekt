@@ -61,6 +61,11 @@ public final class PlayerResourcesImpl implements PlayerResources {
     }
 
     @Override
+    public Map<Resource, Integer> getResources() {
+        return Map.copyOf(resources);
+    }
+
+    @Override
     public int numberOfSuppliableCities() {
         // The delegate reads the counts only; PlayerResources keeps ownership of the map.
         return powerPlants.numberOfSuppliableCities(resources);

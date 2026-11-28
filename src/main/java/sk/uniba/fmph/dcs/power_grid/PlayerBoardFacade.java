@@ -14,7 +14,7 @@ public interface PlayerBoardFacade {
 
     void spendMoney(int amount);
 
-    int numberOfConnectableCities();
+    int numberOfSuppliableCities();
 
     boolean hasEnoughMoney(int amount);
 
@@ -43,22 +43,6 @@ public interface PlayerBoardFacade {
     Optional<RequestError> buyResources(List<Resource> resources);
 
     Optional<RequestError> usePowerPlants(PlayerColor player, List<PowerPlantNumber> ppns,
-            List<Resource> resourcesToBurn);
-
-    /**
-     * Uses power plants in the final bureaucracy phase. The selected plants still burn their resources, but the player
-     * earns no money for the supplied cities.
-     *
-     * @param player
-     *            the player using the power plants
-     * @param ppns
-     *            the selected power plant numbers
-     * @param resourcesToBurn
-     *            the resources to burn
-     *
-     * @return an error if the selection or resources are invalid
-     */
-    Optional<RequestError> usePowerPlantsForFinalScoring(PlayerColor player, List<PowerPlantNumber> ppns,
             List<Resource> resourcesToBurn);
 
     /**

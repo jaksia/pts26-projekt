@@ -45,9 +45,9 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
     }
 
     /**
-     * Returns the player's highest-numbered power plant.
+     * Returns the best (highest) number of a power plant owned by the player
      *
-     * @return the best owned power plant number
+     * @return the highest power plant number owned by the player
      */
     @Override
     public PowerPlantNumber bestPowerPlantNumber() {
@@ -57,7 +57,7 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
     /**
      * Returns the money currently available to the player.
      *
-     * @return the unspent amount of money
+     * @return the available amount of money
      */
     @Override
     public int outstandingMoney() {
@@ -76,13 +76,13 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
     }
 
     /**
-     * Returns the number of cities the player can connect with the currently stored resources.
+     * Returns the maximum number of cities the player can power with the currently stored resources.
      *
-     * @return the number of connectable cities
+     * @return the number of suppliable cities
      */
     @Override
-    public int numberOfConnectableCities() {
-        return resources.numberOfConnectableCities();
+    public int numberOfSuppliableCities() {
+        return resources.numberOfSuppliableCities();
     }
 
     /**
@@ -139,7 +139,7 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
     }
 
     /**
-     * Stores resources bought from the market; payment is handled by the calling phase.
+     * Stores resources bought from the market; payment is handled by PlayerResources.
      *
      * @param resources
      *            the resources to store
@@ -170,27 +170,24 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
     @Override
     public Optional<RequestError> usePowerPlants(final PlayerColor player, final List<PowerPlantNumber> ppns,
             final List<Resource> resourcesToBurn) {
-        validatePowerPlantUse(player, ppns, resourcesToBurn);
-        return usePowerPlantsInternal(ppns, resourcesToBurn, true);
-    }
-
-    /**
-     * Uses power plants in the final bureaucracy turn without crediting income.
-     *
-     * @param player
-     *            the player using the plants
-     * @param ppns
-     *            the selected power plant numbers
-     * @param resourcesToBurn
-     *            the resources to burn
-     *
-     * @return an error if the selection or resources are invalid
-     */
-    @Override
-    public Optional<RequestError> usePowerPlantsForFinalScoring(final PlayerColor player,
-            final List<PowerPlantNumber> ppns, final List<Resource> resourcesToBurn) {
-        validatePowerPlantUse(player, ppns, resourcesToBurn);
-        return usePowerPlantsInternal(ppns, resourcesToBurn, false);
+        Objects.requireNonNull(player, "player must not be null");
+        Objects.requireNonNull(ppns, "ppns must not be null");
+        if (ppns.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("ppns must not contain null values");
+        }
+        Objects.requireNonNull(resourcesToBurn, "resourcesToBurn must not be null");
+        if (resourcesToBurn.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("resourcesToBurn must not contain null values");
+        }
+        switch (resources.usePowerPlants(ppns, resourcesToBurn)) {
+            case Variant.Success<Integer, RequestError> success -> {
+                money.receiveMoney(success.value());
+                return Optional.empty();
+            }
+            case Variant.Failure<Integer, RequestError> error -> {
+                return Optional.of(error.error());
+            }
+        }
     }
 
     /**
@@ -209,7 +206,7 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
      */
     @Override
     public String state() {
-        final Map<Resource, Integer> counts = getResourceCounts(resources.getResources());
+        final Map<Resource, Integer> counts = resources.getResources();
         final StringBuilder builder = new StringBuilder("{\"money\":").append(money.getMoney());
 
         builder.append(",\"resources\":{");
@@ -236,61 +233,7 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
     }
 
     /**
-     * Runs the shared power-plant usage logic.
-     *
-     * @param ppns
-     *            the selected power plant numbers
-     * @param resourcesToBurn
-     *            the resources to burn
-     * @param paid
-     *            whether successful usage should credit income to the player
-     *
-     * @return an error if the plants cannot be used
-     */
-    private Optional<RequestError> usePowerPlantsInternal(final List<PowerPlantNumber> ppns,
-            final List<Resource> resourcesToBurn, final boolean paid) {
-        Variant<Integer, RequestError> result = resources.usePowerPlant(ppns, resourcesToBurn);
-        switch (result) {
-            case Variant.Success<Integer, RequestError> success -> {
-                if (paid) {
-                    money.receiveMoney(success.value());
-                }
-                return Optional.empty();
-            }
-            case Variant.Failure<Integer, RequestError> failure -> {
-                return Optional.of(failure.error());
-            }
-        }
-    }
-
-    /**
-     * Validates the arguments shared by normal and final power-plant usage.
-     *
-     * @param player
-     *            the player using the plants
-     * @param ppns
-     *            the selected power plant numbers
-     * @param resourcesToBurn
-     *            the resources to burn
-     *
-     * @throws NullPointerException
-     *             if any argument or list element is {@code null}
-     */
-    private static void validatePowerPlantUse(final PlayerColor player, final List<PowerPlantNumber> ppns,
-            final List<Resource> resourcesToBurn) {
-        Objects.requireNonNull(player, "player must not be null");
-        Objects.requireNonNull(ppns, "ppns must not be null");
-        if (ppns.stream().anyMatch(Objects::isNull)) {
-            throw new IllegalArgumentException("ppns must not contain null values");
-        }
-        Objects.requireNonNull(resourcesToBurn, "resourcesToBurn must not be null");
-        if (resourcesToBurn.stream().anyMatch(Objects::isNull)) {
-            throw new IllegalArgumentException("resourcesToBurn must not contain null values");
-        }
-    }
-
-    /**
-     * Converts a flat resource list into counts, used both for plant removal and for state serialization.
+     * Converts a flat resource list into counts for plant removal.
      *
      * @param resources
      *            the resources to count

@@ -9,7 +9,11 @@ import java.util.Optional;
 public interface PlayerResources {
 
     /**
-     * Returns the stored resources.
+     * Returns the stored resources as a flat list, with one entry per resource unit.
+     * <p>
+     * {@link PlayerBoardFacadeImpl#state()} converts the list into counts using its static {@code getResourceCounts}
+     * helper. Implementations must return an unmodifiable list so that callers cannot mutate the player's storage.
+     * </p>
      *
      * @return an unmodifiable list of stored resources
      */

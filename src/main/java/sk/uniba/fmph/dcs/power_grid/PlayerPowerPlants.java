@@ -18,6 +18,10 @@ public interface PlayerPowerPlants {
 
     /**
      * Returns the numbers of all owned power plants.
+     * <p>
+     * Implementations need not keep a particular order; {@link PlayerBoardFacadeImpl#state()} sorts the numbers when
+     * producing its JSON fragment.
+     * </p>
      *
      * @return an immutable list of owned power plant numbers
      */

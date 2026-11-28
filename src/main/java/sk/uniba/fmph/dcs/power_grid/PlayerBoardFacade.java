@@ -28,7 +28,17 @@ public interface PlayerBoardFacade {
      */
     boolean receivePowerPlant(PowerPlant plant, int price);
 
-    Optional<RequestError> removePowerPlant(PowerPlant plant, List<Resource> removedResources);
+    /**
+     * Removes a power plant by number and forwards the counts of resources discarded with it.
+     *
+     * @param ppn
+     *            the number of the power plant to remove
+     * @param removedResources
+     *            the resources trashed together with the power plant
+     *
+     * @return an error if the power plant cannot be removed
+     */
+    Optional<RequestError> removePowerPlant(PowerPlantNumber ppn, List<Resource> removedResources);
 
     Optional<RequestError> buyResources(List<Resource> resources);
 
@@ -51,5 +61,15 @@ public interface PlayerBoardFacade {
     Optional<RequestError> usePowerPlantsForFinalScoring(PlayerColor player, List<PowerPlantNumber> ppns,
             List<Resource> resourcesToBurn);
 
+    /**
+     * Serializes the player board into a JSON object fragment.
+     * <p>
+     * Keys are emitted in a fixed order: {@code money}, {@code resources}, {@code powerPlants}. The resource object
+     * always contains all four resource types, and plant numbers are sorted ascending. The result is a raw JSON
+     * fragment meant to be embedded directly into a larger serialized game state, not quoted as a string.
+     * </p>
+     *
+     * @return the serialized state of this player board
+     */
     String state();
 }

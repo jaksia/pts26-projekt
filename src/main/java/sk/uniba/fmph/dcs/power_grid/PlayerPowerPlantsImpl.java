@@ -115,7 +115,7 @@ public final class PlayerPowerPlantsImpl implements PlayerPowerPlants {
     }
 
     @Override
-    public Variant<Integer, RequestError> usePowerPlant(final List<PowerPlantNumber> ppns,
+    public Variant<Integer, RequestError> usePowerPlants(final List<PowerPlantNumber> ppns,
             final Map<Resource, Integer> resourcesToBurn) {
         List<PowerPlant> selected = new ArrayList<>();
         Set<PowerPlantNumber> seen = new HashSet<>();

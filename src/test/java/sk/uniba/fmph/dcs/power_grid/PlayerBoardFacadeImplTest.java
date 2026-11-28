@@ -37,7 +37,7 @@ public class PlayerBoardFacadeImplTest {
 
         assertTrue(received);
         assertSame(PLANT, plants.received);
-        assertEquals(6, money.getMoney());
+        assertEquals(6, money.currentMoney());
     }
 
     /**
@@ -52,7 +52,7 @@ public class PlayerBoardFacadeImplTest {
         boolean received = facade(money, plants, new ResourcesFake()).receivePowerPlant(PLANT, 4);
 
         assertFalse(received);
-        assertEquals(10, money.getMoney());
+        assertEquals(10, money.currentMoney());
     }
 
     /**
@@ -96,7 +96,7 @@ public class PlayerBoardFacadeImplTest {
                 List.of(PLANT.number()), List.of(Resource.COAL));
 
         assertEquals(Optional.empty(), error);
-        assertEquals(13, money.getMoney());
+        assertEquals(13, money.currentMoney());
     }
 
     /**
@@ -113,7 +113,7 @@ public class PlayerBoardFacadeImplTest {
                 List.of(PLANT.number()), List.of(Resource.COAL));
 
         assertEquals(Optional.of(failure), error);
-        assertEquals(10, money.getMoney());
+        assertEquals(10, money.currentMoney());
     }
 
     /**
@@ -146,8 +146,18 @@ public class PlayerBoardFacadeImplTest {
 
     /**
      * Builds the facade under test from the supplied fakes.
+     *
+     * @param money
+     *            the money fake
+     * @param plants
+     *            the power plants fake
+     * @param resources
+     *            the resources fake
+     *
+     * @return the facade under test
      */
-    private static PlayerBoardFacade facade(PlayerMoney money, PlayerPowerPlants plants, PlayerResources resources) {
+    private static PlayerBoardFacade facade(final PlayerMoney money, final PlayerPowerPlants plants,
+            final PlayerResources resources) {
         return new PlayerBoardFacadeImpl(money, plants, resources);
     }
 
@@ -159,6 +169,16 @@ public class PlayerBoardFacadeImplTest {
 
         private MoneyFake(final int amount) {
             this.amount = amount;
+        }
+
+        @Override
+        public PlayerColor color() {
+            return PlayerColor.RED;
+        }
+
+        @Override
+        public int currentMoney() {
+            return amount;
         }
 
         @Override
@@ -177,11 +197,6 @@ public class PlayerBoardFacadeImplTest {
                 throw new IllegalStateException("not enough money");
             }
             this.amount -= amount;
-        }
-
-        @Override
-        public int getMoney() {
-            return amount;
         }
     }
 

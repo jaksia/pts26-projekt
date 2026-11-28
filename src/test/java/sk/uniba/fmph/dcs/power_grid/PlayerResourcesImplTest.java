@@ -64,11 +64,6 @@ public class PlayerResourcesImplTest {
             }
             balance -= amount;
         }
-
-        @Override
-        public int getMoney() {
-            return balance;
-        }
     }
 
     /** A pool that never supplies stock and records tokens returned by the player. */

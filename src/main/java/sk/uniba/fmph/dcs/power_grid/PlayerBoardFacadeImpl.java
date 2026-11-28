@@ -61,7 +61,7 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
      */
     @Override
     public int outstandingMoney() {
-        return money.getMoney();
+        return money.currentMoney();
     }
 
     /**
@@ -207,7 +207,7 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
     @Override
     public String state() {
         final Map<Resource, Integer> counts = resources.getResources();
-        final StringBuilder builder = new StringBuilder("{\"money\":").append(money.getMoney());
+        final StringBuilder builder = new StringBuilder("{\"money\":").append(money.currentMoney());
 
         builder.append(",\"resources\":{");
         boolean first = true;

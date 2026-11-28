@@ -4,9 +4,16 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * A player's stored resources and the purchases that add to them.
+ * A player's stored resources.
  */
 public interface PlayerResources {
+
+    /**
+     * Returns the stored resources.
+     *
+     * @return an unmodifiable list of stored resources
+     */
+    List<Resource> getResources();
 
     /**
      * Removes a power plant after first discarding the given resource tokens, which return to the common pool.

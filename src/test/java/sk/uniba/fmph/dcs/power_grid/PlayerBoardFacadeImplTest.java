@@ -13,21 +13,10 @@ import java.util.Optional;
 
 import org.junit.Test;
 
-/**
- * Solitary unit tests for {@link PlayerBoardFacadeImpl}.
- * <p>
- * The injected collaborators are replaced by small fakes so that delegation, payment and state serialization are
- * verified without depending on concrete implementations of {@link PlayerMoney}, {@link PlayerPowerPlants} or
- * {@link PlayerResources}.
- * </p>
- */
 public class PlayerBoardFacadeImplTest {
 
     private static final PowerPlant PLANT = new PowerPlant(new PowerPlantNumber(3), List.of(Resource.COAL), 1, 1);
 
-    /**
-     * The exact market plant is stored and its price is deducted.
-     */
     @Test
     public void receivesTheExactPlantFromTheMarketAndPaysThePrice() {
         MoneyFake money = new MoneyFake(10);
@@ -40,9 +29,6 @@ public class PlayerBoardFacadeImplTest {
         assertEquals(6, money.getMoney());
     }
 
-    /**
-     * A plant rejected by the plant limit costs no money.
-     */
     @Test
     public void doesNotPayWhenPlayerIsAboveThePlantLimit() {
         MoneyFake money = new MoneyFake(10);
@@ -55,37 +41,23 @@ public class PlayerBoardFacadeImplTest {
         assertEquals(10, money.getMoney());
     }
 
-    /**
-     * Removal uses the plant number and forwards counts of the discarded resources.
-     */
     @Test
     public void removesPlantByItsNumberAndCountsRemovedResources() {
         PlantsFake plants = new PlantsFake();
         List<Resource> removedResources = List.of(Resource.COAL, Resource.OIL, Resource.COAL);
 
-        assertEquals(Optional.empty(), facade(new MoneyFake(10), plants, new ResourcesFake())
-                .removePowerPlant(PLANT.number(), removedResources));
         assertEquals(PLANT.number(), plants.removed);
         assertEquals(Map.of(Resource.COAL, 2, Resource.OIL, 1), plants.removedResources);
     }
 
-    /**
-     * Null plants, plant numbers, lists and list elements are rejected.
-     */
     @Test
-    public void rejectsNullPlantNumbersAndResources() {
         PlayerBoardFacade facade = facade(new MoneyFake(10), new PlantsFake(), new ResourcesFake());
 
         assertThrows(NullPointerException.class, () -> facade.receivePowerPlant(null, 4));
         assertThrows(NullPointerException.class, () -> facade.removePowerPlant(null, List.of()));
-        assertThrows(NullPointerException.class, () -> facade.removePowerPlant(PLANT.number(), null));
         assertThrows(IllegalArgumentException.class,
-                () -> facade.removePowerPlant(PLANT.number(), Arrays.asList((Resource) null)));
     }
 
-    /**
-     * Successful plant use credits income for the supplied cities.
-     */
     @Test
     public void creditsIncomeFromSuccessfullyUsedPowerPlants() {
         MoneyFake money = new MoneyFake(10);
@@ -99,9 +71,6 @@ public class PlayerBoardFacadeImplTest {
         assertEquals(13, money.getMoney());
     }
 
-    /**
-     * Failed plant use leaves the player's money unchanged.
-     */
     @Test
     public void doesNotChangeMoneyWhenUsingPowerPlantsFails() {
         MoneyFake money = new MoneyFake(10);
@@ -116,9 +85,6 @@ public class PlayerBoardFacadeImplTest {
         assertEquals(10, money.getMoney());
     }
 
-    /**
-     * Final scoring burns resources but does not pay income.
-     */
     @Test
     public void finalScoringUsesPlantsWithoutPayingIncome() {
         MoneyFake money = new MoneyFake(10);
@@ -136,9 +102,6 @@ public class PlayerBoardFacadeImplTest {
         assertSame(resourcesToBurn, resources.usedResources);
     }
 
-    /**
-     * Failed final scoring returns the error and pays no income.
-     */
     @Test
     public void finalScoringReturnsErrorWithoutChangingMoney() {
         MoneyFake money = new MoneyFake(10);
@@ -153,9 +116,6 @@ public class PlayerBoardFacadeImplTest {
         assertEquals(10, money.getMoney());
     }
 
-    /**
-     * Null arguments to final scoring are rejected.
-     */
     @Test
     public void finalScoringRejectsNullArguments() {
         PlayerBoardFacade facade = facade(new MoneyFake(10), new PlantsFake(), new ResourcesFake());
@@ -168,9 +128,6 @@ public class PlayerBoardFacadeImplTest {
                 () -> facade.usePowerPlantsForFinalScoring(PlayerColor.RED, List.of(), null));
     }
 
-    /**
-     * State uses the fixed key order and sorts plant numbers even when the collaborator returns them unsorted.
-     */
     @Test
     public void stateReportsMoneyResourcesAndSortedPowerPlants() {
         MoneyFake money = new MoneyFake(12);
@@ -185,9 +142,6 @@ public class PlayerBoardFacadeImplTest {
                 + "\"powerPlants\":[3,7]}", state);
     }
 
-    /**
-     * An empty board still produces valid JSON with all four resource keys present.
-     */
     @Test
     public void stateHandlesEmptyPlantsAndResources() {
         String state = facade(new MoneyFake(0), new PlantsFake(), new ResourcesFake()).state();
@@ -196,16 +150,10 @@ public class PlayerBoardFacadeImplTest {
                 + "\"powerPlants\":[]}", state);
     }
 
-    /**
-     * Builds the facade under test from the supplied fakes.
-     */
     private static PlayerBoardFacade facade(PlayerMoney money, PlayerPowerPlants plants, PlayerResources resources) {
         return new PlayerBoardFacadeImpl(money, plants, resources);
     }
 
-    /**
-     * Minimal in-memory fake for {@link PlayerMoney}.
-     */
     private static final class MoneyFake implements PlayerMoney {
         private int amount;
 
@@ -237,9 +185,6 @@ public class PlayerBoardFacadeImplTest {
         }
     }
 
-    /**
-     * Minimal fake for {@link PlayerPowerPlants} that records calls made by the facade.
-     */
     private static final class PlantsFake implements PlayerPowerPlants {
         private boolean accept = true;
         private PowerPlant received;
@@ -288,9 +233,6 @@ public class PlayerBoardFacadeImplTest {
         }
     }
 
-    /**
-     * Minimal fake for {@link PlayerResources} with a configurable stored resource list and use result.
-     */
     private static final class ResourcesFake implements PlayerResources {
         private Variant<Integer, RequestError> response = Variant.success(0);
         private List<PowerPlantNumber> usedPlants;

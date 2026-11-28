@@ -1,0 +1,160 @@
+package sk.uniba.fmph.dcs.power_grid;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Default implementation of the common resource supply.
+ */
+public final class ResourcePoolImpl implements ResourcePool {
+
+    private static final Map<Resource, Integer> TOTAL_TOKENS = Map.of(Resource.COAL, 24, Resource.OIL, 24,
+            Resource.GARBAGE, 24, Resource.URANIUM, 12);
+
+    private final EnumMap<Resource, Integer> supply;
+    private final EnumMap<Resource, Integer> storage;
+
+    public ResourcePoolImpl(final Map<Resource, Integer> supply) {
+        this(supply, Map.of());
+    }
+
+    public ResourcePoolImpl(final Map<Resource, Integer> supply, final Map<Resource, Integer> storage) {
+        requireCounts(supply, "supply");
+        requireCounts(storage, "storage");
+        requireTotals(supply, storage);
+        this.supply = copy(supply);
+        this.storage = copy(storage);
+    }
+
+    @Override
+    public boolean canTakeResourcesFromStorageSpace(final List<Resource> resources) {
+        requireResources(resources, "resources");
+        Map<Resource, Integer> requested = count(resources);
+        for (Map.Entry<Resource, Integer> entry : requested.entrySet()) {
+            if (storage.get(entry.getKey()) < entry.getValue()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public void getFromStorageSpace(final List<Resource> resources) {
+        if (!canTakeResourcesFromStorageSpace(resources)) {
+            throw new IllegalArgumentException("Storage does not contain the requested resources");
+        }
+        for (Resource resource : resources) {
+            storage.put(resource, storage.get(resource) - 1);
+        }
+    }
+
+    @Override
+    public List<Resource> takeResources(final List<Resource> resources) {
+        requireResources(resources, "resources");
+        List<Resource> taken = new ArrayList<>();
+        for (Resource resource : resources) {
+            int available = supply.get(resource);
+            if (available > 0) {
+                supply.put(resource, available - 1);
+                taken.add(resource);
+            }
+        }
+        return taken;
+    }
+
+    @Override
+    public void putResources(final List<Resource> resources) {
+        requireResources(resources, "resources");
+        Map<Resource, Integer> requested = count(resources);
+        for (Map.Entry<Resource, Integer> entry : requested.entrySet()) {
+            Resource resource = entry.getKey();
+            long total = (long) supply.get(resource) + storage.get(resource) + entry.getValue();
+            if (total > TOTAL_TOKENS.get(resource)) {
+                throw new IllegalArgumentException("Too many " + resource + " tokens");
+            }
+        }
+        for (Resource resource : resources) {
+            supply.put(resource, supply.get(resource) + 1);
+        }
+    }
+
+    @Override
+    public String getStateString() {
+        StringBuilder state = new StringBuilder();
+        state.append("{\"supply\":");
+        appendCounts(state, supply);
+        state.append(",\"storage\":");
+        appendCounts(state, storage);
+        state.append('}');
+        return state.toString();
+    }
+
+    @Override
+    public String toString() {
+        return getStateString();
+    }
+
+    private static void appendCounts(final StringBuilder target, final Map<Resource, Integer> counts) {
+        target.append('{');
+        boolean first = true;
+        for (Resource resource : Resource.values()) {
+            if (!first) {
+                target.append(',');
+            }
+            first = false;
+            target.append('"').append(resource.name().toLowerCase(Locale.ROOT)).append("\":")
+                    .append(counts.get(resource));
+        }
+        target.append('}');
+    }
+
+    private static EnumMap<Resource, Integer> count(final List<Resource> resources) {
+        EnumMap<Resource, Integer> counts = new EnumMap<>(Resource.class);
+        for (Resource resource : resources) {
+            counts.merge(resource, 1, Integer::sum);
+        }
+        return counts;
+    }
+
+    private static void requireResources(final List<Resource> resources, final String name) {
+        if (resources == null) {
+            throw new IllegalArgumentException(name + " must not be null");
+        }
+        for (Resource resource : resources) {
+            if (resource == null) {
+                throw new IllegalArgumentException(name + " contains a null resource");
+            }
+        }
+    }
+
+    private static void requireCounts(final Map<Resource, Integer> counts, final String name) {
+        if (counts == null) {
+            throw new IllegalArgumentException(name + " must not be null");
+        }
+        for (Map.Entry<Resource, Integer> entry : counts.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null || entry.getValue() < 0) {
+                throw new IllegalArgumentException(name + " contains an invalid count");
+            }
+        }
+    }
+
+    private static void requireTotals(final Map<Resource, Integer> supply, final Map<Resource, Integer> storage) {
+        for (Resource resource : Resource.values()) {
+            long total = (long) supply.getOrDefault(resource, 0) + storage.getOrDefault(resource, 0);
+            if (total > TOTAL_TOKENS.get(resource)) {
+                throw new IllegalArgumentException("Too many " + resource + " tokens");
+            }
+        }
+    }
+
+    private static EnumMap<Resource, Integer> copy(final Map<Resource, Integer> counts) {
+        EnumMap<Resource, Integer> result = new EnumMap<>(Resource.class);
+        for (Resource resource : Resource.values()) {
+            result.put(resource, counts.getOrDefault(resource, 0));
+        }
+        return result;
+    }
+}

@@ -19,20 +19,18 @@ public interface PlayerBoardFacade {
     boolean hasEnoughMoney(int amount);
 
     /**
-     * @param ppn
-     *            the number of the power plant to receive
+     * @param plant
+     *            the power plant to receive, as taken from the market
      * @param price
      *            the price paid for the power plant
      *
-     * @return {@code false} if the player is above the power plant limit
+     * @return {@code false} if the player is above the power plant limit; in that case no money is spent
      */
-    boolean receivePowerPlant(PowerPlantNumber ppn, int price);
+    boolean receivePowerPlant(PowerPlant plant, int price);
 
-    Optional<RequestError> removePowerPlant(PowerPlantNumber ppn, List<Resource> removedResources);
+    Optional<RequestError> removePowerPlant(PowerPlant plant, List<Resource> removedResources);
 
     Optional<RequestError> buyResources(List<Resource> resources);
-
-    Optional<RequestError> buyPowerPlant(List<PowerPlantNumber> ppns, List<Resource> resourcesToBurn);
 
     Optional<RequestError> usePowerPlants(PlayerColor player, List<PowerPlantNumber> ppns,
             List<Resource> resourcesToBurn);

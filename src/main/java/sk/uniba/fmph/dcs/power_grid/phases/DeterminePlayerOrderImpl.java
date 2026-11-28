@@ -71,6 +71,6 @@ public final class DeterminePlayerOrderImpl implements DeterminePlayerOrder {
 
     // cannot supply more houses than built houses
     private int poweredCities(final PlayerColor player) {
-        return Math.min(boards.get(player).numberOfConnectableCities(), towns.getNumberOfHouses(player));
+        return Math.min(boards.get(player).numberOfSuppliableCities(), towns.getNumberOfHouses(player));
     }
 }

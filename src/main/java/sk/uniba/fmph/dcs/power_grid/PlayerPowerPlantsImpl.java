@@ -72,6 +72,16 @@ public final class PlayerPowerPlantsImpl implements PlayerPowerPlants {
                 .number();
     }
 
+    /**
+     * Returns the owned plant numbers in insertion order; serialization sorts them when needed.
+     *
+     * @return an immutable list of owned power plant numbers
+     */
+    @Override
+    public List<PowerPlantNumber> ownedPowerPlantNumbers() {
+        return powerPlants.stream().map(PowerPlant::number).toList();
+    }
+
     @Override
     public boolean receivePowerPlant(final PowerPlant pp) {
         if (pp == null) {

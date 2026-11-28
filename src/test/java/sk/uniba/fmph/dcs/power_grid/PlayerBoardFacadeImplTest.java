@@ -146,8 +146,18 @@ public class PlayerBoardFacadeImplTest {
 
     /**
      * Builds the facade under test from the supplied fakes.
+     *
+     * @param money
+     *            the money fake
+     * @param plants
+     *            the power plants fake
+     * @param resources
+     *            the resources fake
+     *
+     * @return the facade under test
      */
-    private static PlayerBoardFacade facade(PlayerMoney money, PlayerPowerPlants plants, PlayerResources resources) {
+    private static PlayerBoardFacade facade(final PlayerMoney money, final PlayerPowerPlants plants,
+            final PlayerResources resources) {
         return new PlayerBoardFacadeImpl(money, plants, resources);
     }
 

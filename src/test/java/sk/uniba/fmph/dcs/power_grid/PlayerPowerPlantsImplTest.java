@@ -135,11 +135,11 @@ public class PlayerPowerPlantsImplTest {
 
     /** A valid selection returns cities without consuming anything. */
     @Test
-    public void usePowerPlantReturnsCitiesWithoutChangingState() {
+    public void usePowerPlantsReturnsCitiesWithoutChangingState() {
         player.receivePowerPlant(coal);
         player.receivePowerPlant(oil);
 
-        Variant<Integer, RequestError> result = player.usePowerPlant(List.of(OIL_NUMBER, COAL_NUMBER),
+        Variant<Integer, RequestError> result = player.usePowerPlants(List.of(OIL_NUMBER, COAL_NUMBER),
                 counts(Resource.OIL, Resource.COAL));
         assertTrue(result instanceof Variant.Success);
         assertEquals(Integer.valueOf(5), (Integer) ((Variant.Success<?, ?>) result).value());
@@ -148,12 +148,12 @@ public class PlayerPowerPlantsImplTest {
 
     /** Unknown, unowned, and repeated plant numbers are rejected. */
     @Test
-    public void usePowerPlantRejectsInvalidSelections() {
+    public void usePowerPlantsRejectsInvalidSelections() {
         player.receivePowerPlant(coal);
         player.receivePowerPlant(oil);
-        assertTrue(player.usePowerPlant(List.of(new PowerPlantNumber(6)), Map.of()) instanceof Variant.Failure);
-        assertTrue(player.usePowerPlant(List.of(UNOWNED_NUMBER), Map.of()) instanceof Variant.Failure);
-        assertTrue(player.usePowerPlant(List.of(COAL_NUMBER, COAL_NUMBER),
+        assertTrue(player.usePowerPlants(List.of(new PowerPlantNumber(6)), Map.of()) instanceof Variant.Failure);
+        assertTrue(player.usePowerPlants(List.of(UNOWNED_NUMBER), Map.of()) instanceof Variant.Failure);
+        assertTrue(player.usePowerPlants(List.of(COAL_NUMBER, COAL_NUMBER),
                 counts(Resource.COAL, Resource.COAL)) instanceof Variant.Failure);
         assertEquals(OIL_NUMBER, player.bestPowerPlant());
     }

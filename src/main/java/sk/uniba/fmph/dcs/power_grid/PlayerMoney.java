@@ -5,6 +5,10 @@ package sk.uniba.fmph.dcs.power_grid;
  */
 public interface PlayerMoney {
 
+    PlayerColor color();
+
+    int currentMoney();
+
     boolean hasEnoughMoney(int amount);
 
     void receiveMoney(int numberOfTowns);

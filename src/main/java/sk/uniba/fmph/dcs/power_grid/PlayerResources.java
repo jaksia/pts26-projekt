@@ -8,6 +8,13 @@ import java.util.Optional;
  */
 public interface PlayerResources {
 
+    /**
+     * Returns the stored resources.
+     *
+     * @return an unmodifiable list of stored resources
+     */
+    List<Resource> getResources();
+
     Optional<RequestError> removePowerPlant(PowerPlantNumber ppn, List<Resource> removedResources);
 
     int numberOfConnectableCities();

@@ -17,6 +17,13 @@ public interface PlayerPowerPlants {
     PowerPlantNumber bestPowerPlant(); /* Should be called largest(?) */
 
     /**
+     * Returns the numbers of all owned power plants.
+     *
+     * @return an immutable list of owned power plant numbers
+     */
+    List<PowerPlantNumber> ownedPowerPlantNumbers();
+
+    /**
      * Adds a power plant to the player's collection if the limit allows it.
      *
      * @param pp

@@ -14,4 +14,6 @@ public interface PlayerMoney {
     void receiveMoney(int numberOfTowns);
 
     void spendMoney(int amount);
+
+    int getMoney();
 }

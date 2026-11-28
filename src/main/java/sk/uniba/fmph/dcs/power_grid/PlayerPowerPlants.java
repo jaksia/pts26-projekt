@@ -68,5 +68,5 @@ public interface PlayerPowerPlants {
      *
      * @return the number of supplied cities, or an error for an invalid selection
      */
-    Variant<Integer, RequestError> usePowerPlant(List<PowerPlantNumber> ppns, Map<Resource, Integer> resourcesToBurn);
+    Variant<Integer, RequestError> usePowerPlants(List<PowerPlantNumber> ppns, Map<Resource, Integer> resourcesToBurn);
 }

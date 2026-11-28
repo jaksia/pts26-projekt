@@ -12,6 +12,8 @@ import org.junit.Test;
 /** Tests for {@link StoreResourcesImpl}. */
 public class StoreResourcesImplTest {
 
+    private final StoreResources storeResources = new StoreResourcesImpl();
+
     /**
      * Creates a test power plant supplying one city.
      *
@@ -24,7 +26,7 @@ public class StoreResourcesImplTest {
      *
      * @return the power plant
      */
-    private static PowerPlant plant(int number, List<Resource> accepted, int required) {
+    private static PowerPlant plant(final int number, final List<Resource> accepted, final int required) {
         return new PowerPlant(new PowerPlantNumber(number), accepted, required, 1);
     }
 
@@ -36,15 +38,13 @@ public class StoreResourcesImplTest {
      *
      * @return counts by resource type
      */
-    private static Map<Resource, Integer> counts(Resource... resources) {
+    private static Map<Resource, Integer> counts(final Resource... resources) {
         Map<Resource, Integer> counts = new EnumMap<>(Resource.class);
         for (Resource resource : resources) {
             counts.merge(resource, 1, Integer::sum);
         }
         return counts;
     }
-
-    private final StoreResources storeResources = new StoreResourcesImpl();
 
     /** A single-fuel plant stores exactly twice its firing requirement. */
     @Test

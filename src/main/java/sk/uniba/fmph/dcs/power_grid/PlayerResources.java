@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * A player's stored resources.
+ * A player's stored resources and the purchases that add to them.
  */
 public interface PlayerResources {
 

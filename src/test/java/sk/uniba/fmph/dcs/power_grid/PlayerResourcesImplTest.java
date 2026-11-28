@@ -54,6 +54,11 @@ public class PlayerResourcesImplTest {
             }
             balance -= amount;
         }
+
+        @Override
+        public int getMoney() {
+            return balance;
+        }
     }
 
     /** A pool that never supplies stock and records tokens returned by the player. */
@@ -197,6 +202,20 @@ public class PlayerResourcesImplTest {
     /** Checks that no tokens were returned to the pool. */
     private void assertNoReturnedTokens() {
         assertTrue(pool.returnedTokens.isEmpty());
+    }
+
+    /** Exposed resource counts are an unmodifiable snapshot of the inventory. */
+    @Test
+    public void getResourcesReturnsUnmodifiableSnapshotOfCounts() {
+        assertTrue(player.buyResources(List.of(Resource.COAL, Resource.OIL)).isEmpty());
+
+        Map<Resource, Integer> snapshot = player.getResources();
+        assertEquals(Map.of(Resource.COAL, 1, Resource.OIL, 1), snapshot);
+        assertThrows(UnsupportedOperationException.class, snapshot::clear);
+
+        assertTrue(player.usePowerPlants(List.of(COAL_NUMBER), List.of(Resource.COAL)) instanceof Variant.Success);
+        assertEquals(Map.of(Resource.COAL, 1, Resource.OIL, 1), snapshot);
+        assertEquals(Map.of(Resource.OIL, 1), player.getResources());
     }
 
     /** A successful purchase spends the quoted price, removes stock, and adds inventory. */

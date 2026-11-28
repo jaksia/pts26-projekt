@@ -144,7 +144,7 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
      * @param resources
      *            the resources to store
      *
-     * @return an error if the resources do not fit into the player's plants
+     * @return an error if the resources do not fit into the player's plants or the player cannot afford the purchase
      */
     @Override
     public Optional<RequestError> buyResources(final List<Resource> resources) {

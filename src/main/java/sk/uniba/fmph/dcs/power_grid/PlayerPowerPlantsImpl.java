@@ -83,11 +83,6 @@ public final class PlayerPowerPlantsImpl implements PlayerPowerPlants {
     }
 
     @Override
-    public List<PowerPlantNumber> ownedPowerPlantNumbers() {
-        return powerPlants.stream().map(PowerPlant::number).toList();
-    }
-
-    @Override
     public boolean receivePowerPlant(final PowerPlant pp) {
         if (pp == null) {
             throw new IllegalArgumentException("Power plant may not be null");

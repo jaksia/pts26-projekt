@@ -168,6 +168,11 @@ public class BureaucracyImplTest {
         }
 
         @Override
+        public boolean isAbovePowerPlantLimit() {
+            return false;
+        }
+
+        @Override
         public boolean hasEnoughMoney(final int amount) {
             return true;
         }

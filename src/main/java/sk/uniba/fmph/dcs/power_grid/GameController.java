@@ -5,6 +5,12 @@ import java.util.Optional;
 
 /**
  * Coordinates the phases of a Power Grid game.
+ * <p>
+ * After every completed atomic bidding action, including one that ends the auction phase, the controller checks the
+ * acting player's {@link PlayerBoardFacade#isAbovePowerPlantLimit()} flag. If it is set, the controller accepts only
+ * {@link #removePowerPlant(PlayerColor, PowerPlantNumber, List)} from that player until the flag clears; further
+ * auction actions or the next phase are blocked meanwhile. The newly won plant is not a valid removal choice.
+ * </p>
  */
 public interface GameController {
 
@@ -18,7 +24,7 @@ public interface GameController {
 
     Optional<RequestError> removePowerPlant(PlayerColor player, PowerPlantNumber ppn, List<Resource> resources);
 
-    Optional<RequestError> buyResources(PlayerColor player, List<Resource> removedResources);
+    Optional<RequestError> buyResources(PlayerColor player, List<Resource> resources);
 
     Optional<RequestError> buyHouses(PlayerColor player, List<String> townNames);
 

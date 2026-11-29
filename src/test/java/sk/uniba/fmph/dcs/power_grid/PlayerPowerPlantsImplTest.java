@@ -23,7 +23,6 @@ public class PlayerPowerPlantsImplTest {
     private PowerPlant coal;
     private PowerPlant oil;
     private PowerPlant unowned;
-    private Map<PowerPlantNumber, PowerPlant> catalog;
     private PlayerPowerPlantsImpl player;
 
     /**

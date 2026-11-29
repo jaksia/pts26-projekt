@@ -28,6 +28,7 @@ import sk.uniba.fmph.dcs.power_grid.phases.BureaucracyImpl;
 import sk.uniba.fmph.dcs.power_grid.phases.DeterminePlayerOrder;
 import sk.uniba.fmph.dcs.power_grid.phases.DeterminePlayerOrderImpl;
 import sk.uniba.fmph.dcs.power_grid.phases.PhaseStatus;
+import sk.uniba.fmph.dcs.power_grid.phases.PlaceholderAuctionPowerPlants;
 
 /**
  * Coordinates the phases of a Power Grid game.
@@ -43,9 +44,14 @@ import sk.uniba.fmph.dcs.power_grid.phases.PhaseStatus;
  * </ol>
  * <p>
  * The controller owns the current {@link GamePhase}, forwards player actions to the active phase and switches phases
- * when a phase reports {@link PhaseStatus#PHASE_ENDS}. Collaborators that are not implemented on this branch are
- * represented by silent placeholders inside this class; they carry no game state and only allow the controller to be
- * constructed and exercised.
+ * when a phase reports {@link PhaseStatus#PHASE_ENDS}. After every successful atomic bidding action it checks the
+ * acting player's {@link PlayerBoardFacade#isAbovePowerPlantLimit()} flag. If that flag is set, only
+ * {@link #removePowerPlant(PlayerColor, PowerPlantNumber, List)} from that player is accepted until the flag clears; a
+ * phase transition reported by the bidding action is deferred meanwhile.
+ * </p>
+ * <p>
+ * Collaborators that are not implemented yet are supplied by top-level placeholder classes. They carry no game state
+ * beyond the injected collaborators and only allow the controller to be constructed and driven through its phases.
  * </p>
  */
 public final class GameControllerImpl implements GameController {
@@ -63,10 +69,10 @@ public final class GameControllerImpl implements GameController {
     private final GameMap map;
     private final Set<Integer> areas;
 
-    private boolean isFirstTurn = true;
-    private boolean isFinalScoringRound = false;
     private GamePhase gamePhase;
     private List<PlayerColor> playerOrder;
+    private PlayerColor pendingRemovalPlayer;
+    private Variant<PhaseStatus, RequestError> pendingAuctionResult;
 
     /**
      * Starts a new game on one of the two official maps.
@@ -149,7 +155,7 @@ public final class GameControllerImpl implements GameController {
         this.map = parts.map();
         this.areas = parts.areas() == null ? Set.of() : Set.copyOf(parts.areas());
 
-        // The very first player order is random; DeterminePlayerOrder handles that.
+        // DeterminePlayerOrderImpl randomizes on its first call; later calls order by houses and plants.
         this.playerOrder = new ArrayList<>(determinePlayerOrder.reorder());
         startAuction();
     }
@@ -159,42 +165,59 @@ public final class GameControllerImpl implements GameController {
     @Override
     public synchronized Optional<RequestError> selectPowerPlantToBid(final PlayerColor player,
             final PowerPlantNumber ppn, final int firstBid) {
-        return perform(GamePhase.AUCTION_POWER_PLANTS, player,
-                () -> auctionPowerPlants.selectPowerPlantToBid(player, ppn, firstBid));
+        return auctionAction(player, () -> auctionPowerPlants.selectPowerPlantToBid(player, ppn, firstBid));
     }
 
     @Override
     public synchronized Optional<RequestError> doNotWantPowerPlant(final PlayerColor player) {
-        // In the first round nobody may opt out - AuctionPowerPlants enforces it.
-        return perform(GamePhase.AUCTION_POWER_PLANTS, player, () -> auctionPowerPlants.doNotWantPowerPlant(player));
+        return auctionAction(player, () -> auctionPowerPlants.doNotWantPowerPlant(player));
     }
 
     @Override
     public synchronized Optional<RequestError> bidForCurrentPowerPlant(final PlayerColor player, final int bid) {
-        return perform(GamePhase.AUCTION_POWER_PLANTS, player,
-                () -> auctionPowerPlants.bidForCurrentPowerPlant(playerId(player), bid));
+        return auctionAction(player, () -> auctionPowerPlants.bidForCurrentPowerPlant(playerId(player), bid));
     }
 
     @Override
     public synchronized Optional<RequestError> doNotBidForCurrentPowerPlant(final PlayerColor player) {
-        return perform(GamePhase.AUCTION_POWER_PLANTS, player,
-                () -> auctionPowerPlants.doNotBidForCurrentPowerPlant(playerId(player)));
+        return auctionAction(player, () -> auctionPowerPlants.doNotBidForCurrentPowerPlant(playerId(player)));
     }
 
     @Override
     public synchronized Optional<RequestError> removePowerPlant(final PlayerColor player, final PowerPlantNumber ppn,
             final List<Resource> resources) {
-        // A player who won an auction while owning three plants must scrap one.
-        return perform(GamePhase.AUCTION_POWER_PLANTS, player,
-                () -> auctionPowerPlants.removePowerPlant(player, ppn, resources));
+        final Optional<RequestError> rejection = checkAction(GamePhase.AUCTION_POWER_PLANTS, player);
+        if (rejection.isPresent()) {
+            return rejection;
+        }
+        if (pendingRemovalPlayer == null) {
+            return error("No power plant removal is pending.");
+        }
+        if (!pendingRemovalPlayer.equals(player)) {
+            return error("Player " + pendingRemovalPlayer + " must remove a power plant first.");
+        }
+
+        final Variant<PhaseStatus, RequestError> result = auctionPowerPlants.removePowerPlant(player, ppn, resources);
+        if (result instanceof Variant.Failure<PhaseStatus, RequestError> failure) {
+            return Optional.of(failure.error());
+        }
+        // The player may still hold too many plants; keep the gate until the flag is cleared.
+        if (boardsByColor.get(player).isAbovePowerPlantLimit()) {
+            return Optional.empty();
+        }
+
+        final Variant<PhaseStatus, RequestError> deferred = pendingAuctionResult;
+        pendingRemovalPlayer = null;
+        pendingAuctionResult = null;
+        // Removing a plant never advances the auction; apply the result of the bidding action instead.
+        return advance(deferred == null ? result : deferred);
     }
 
     // Phase 3
 
     @Override
-    public synchronized Optional<RequestError> buyResources(final PlayerColor player,
-            final List<Resource> removedResources) {
-        return perform(GamePhase.BUY_RESOURCES, player, () -> buyingResources.buyResources(player, removedResources));
+    public synchronized Optional<RequestError> buyResources(final PlayerColor player, final List<Resource> resources) {
+        return perform(GamePhase.BUY_RESOURCES, player, () -> buyingResources.buyResources(player, resources));
     }
 
     // Phase 4
@@ -220,8 +243,6 @@ public final class GameControllerImpl implements GameController {
         final JSONObject state = new JSONObject();
         state.put("gamePhase", gamePhase.name());
         state.put("step", checkAndBumpStep.getStep());
-        state.put("isFirstTurn", isFirstTurn);
-        state.put("isFinalScoringRound", isFinalScoringRound);
 
         final JSONArray order = new JSONArray();
         for (PlayerColor color : playerOrder) {
@@ -256,11 +277,70 @@ public final class GameControllerImpl implements GameController {
     // Phase management
 
     /**
-     * Common handling of every player action: checks the game is not over, that the action belongs to the active phase,
-     * that the player takes part in this game, runs the action and advances the game.
+     * Handles an auction bidding action, including the over-limit removal gate.
+     *
+     * @param player
+     *            the acting player
+     * @param action
+     *            the phase action to run
+     *
+     * @return an error if the action is rejected, empty otherwise
+     */
+    private Optional<RequestError> auctionAction(final PlayerColor player, final PhaseAction action) {
+        final Optional<RequestError> rejection = checkAction(GamePhase.AUCTION_POWER_PLANTS, player);
+        if (rejection.isPresent()) {
+            return rejection;
+        }
+        if (pendingRemovalPlayer != null) {
+            return error("Player " + pendingRemovalPlayer + " must remove a power plant first.");
+        }
+
+        final Variant<PhaseStatus, RequestError> result = action.run();
+        if (result instanceof Variant.Failure<PhaseStatus, RequestError> failure) {
+            return Optional.of(failure.error());
+        }
+        if (boardsByColor.get(player).isAbovePowerPlantLimit()) {
+            // Remember the phase result; the transition is applied once the removal is resolved.
+            pendingRemovalPlayer = player;
+            pendingAuctionResult = result;
+            return Optional.empty();
+        }
+        return advance(result);
+    }
+
+    /**
+     * Common handling of every non-auction player action: checks the game is not over, that the action belongs to the
+     * active phase, that the player takes part in this game, runs the action and advances the game.
+     *
+     * @param expected
+     *            the phase the action belongs to
+     * @param player
+     *            the acting player
+     * @param action
+     *            the phase action to run
+     *
+     * @return an error if the action is rejected, empty otherwise
      */
     private Optional<RequestError> perform(final GamePhase expected, final PlayerColor player,
             final PhaseAction action) {
+        final Optional<RequestError> rejection = checkAction(expected, player);
+        if (rejection.isPresent()) {
+            return rejection;
+        }
+        return advance(action.run());
+    }
+
+    /**
+     * Validates a player action against the current phase and the set of players.
+     *
+     * @param expected
+     *            the phase the action belongs to
+     * @param player
+     *            the acting player
+     *
+     * @return an error describing why the action is rejected, or empty if it may proceed
+     */
+    private Optional<RequestError> checkAction(final GamePhase expected, final PlayerColor player) {
         if (player == null) {
             return error("Player must be specified.");
         }
@@ -274,10 +354,17 @@ public final class GameControllerImpl implements GameController {
             return error("Action not allowed now: current phase is " + gamePhase + ", but this action belongs to "
                     + expected + ".");
         }
-        return advance(action.run());
+        return Optional.empty();
     }
 
-    /** Interprets the result of a phase and advances the game accordingly. */
+    /**
+     * Interprets the result of a phase and advances the game accordingly.
+     *
+     * @param result
+     *            the phase result to interpret
+     *
+     * @return the error carried by a failed result, or empty after a successful result
+     */
     private Optional<RequestError> advance(final Variant<PhaseStatus, RequestError> result) {
         if (result instanceof Variant.Failure<PhaseStatus, RequestError> failure) {
             return Optional.of(failure.error());
@@ -290,21 +377,10 @@ public final class GameControllerImpl implements GameController {
             case PHASE_CONTINUES -> {
             }
             case PHASE_ENDS -> enterNextPhase();
-            case GAME_ENDS -> enterGameEnd();
+            case GAME_ENDS -> gamePhase = GamePhase.GAME_END;
+            default -> throw new IllegalStateException("Unknown phase status: " + success.value());
         }
         return Optional.empty();
-    }
-
-    /**
-     * A win is triggered during the building phase. The rules still give every player one final bureaucracy turn
-     * (without income) before the final scoring is reported.
-     */
-    private void enterGameEnd() {
-        if (gamePhase == GamePhase.BUY_HOUSES) {
-            startFinalBureaucracy();
-        } else {
-            gamePhase = GamePhase.GAME_END;
-        }
     }
 
     private void enterNextPhase() {
@@ -312,29 +388,17 @@ public final class GameControllerImpl implements GameController {
             case AUCTION_POWER_PLANTS -> afterAuction();
             case BUY_RESOURCES -> startBuildingHouses();
             case BUY_HOUSES -> startBureaucracy();
-            case BUREAUCRACY -> {
-                if (isFinalScoringRound) {
-                    gamePhase = GamePhase.GAME_END;
-                } else {
-                    startNewRound();
-                }
-            }
+            case BUREAUCRACY -> startNewRound();
             default -> throw new IllegalStateException("No phase follows " + gamePhase);
         }
     }
 
     private void startAuction() {
-        isFinalScoringRound = false;
         gamePhase = GamePhase.AUCTION_POWER_PLANTS;
         auctionPowerPlants.startPhase(playerOrder);
     }
 
     private void afterAuction() {
-        // The initial order was random; after the first auction it is determined by the players' plants.
-        if (isFirstTurn) {
-            playerOrder = new ArrayList<>(determinePlayerOrder.reorder());
-            isFirstTurn = false;
-        }
         // A Step 3 card drawn in phase 2 takes effect immediately.
         if (powerPlantMarket.isStep3Start()) {
             checkAndBumpStep.checkAndBumpToStep3();
@@ -351,16 +415,9 @@ public final class GameControllerImpl implements GameController {
     }
 
     private void startBureaucracy() {
-        isFinalScoringRound = false;
         gamePhase = GamePhase.BUREAUCRACY;
         // BureaucracyImpl performs the Step 2 check at the start of the phase.
         bureaucracy.startPhase(playerOrder);
-    }
-
-    private void startFinalBureaucracy() {
-        isFinalScoringRound = true;
-        gamePhase = GamePhase.BUREAUCRACY;
-        bureaucracy.startFinalPhase(playerOrder);
     }
 
     private void startNewRound() {
@@ -396,6 +453,11 @@ public final class GameControllerImpl implements GameController {
     /**
      * AuctionPowerPlants.bidForCurrentPowerPlant and doNotBidForCurrentPowerPlant take an int playerId, unlike the
      * other methods, which take PlayerColor.
+     *
+     * @param player
+     *            the player to convert
+     *
+     * @return the int id expected by the auction phase
      */
     private static int playerId(final PlayerColor player) {
         return player.ordinal();
@@ -422,7 +484,14 @@ public final class GameControllerImpl implements GameController {
             this.adjacentAreas = adjacentAreas;
         }
 
-        /** True when the selected areas form a single connected playing zone. */
+        /**
+         * Checks that the selected areas form a single connected playing zone.
+         *
+         * @param selected
+         *            the area numbers to check
+         *
+         * @return {@code true} when all selected areas are connected
+         */
         public boolean isConnected(final Set<Integer> selected) {
             if (selected.isEmpty()) {
                 return true;
@@ -461,7 +530,32 @@ public final class GameControllerImpl implements GameController {
         private GameSetup() {
         }
 
-        /** Everything the controller owns. */
+        /**
+         * Everything the controller owns.
+         *
+         * @param determinePlayerOrder
+         *            player order and final scoring
+         * @param auctionPowerPlants
+         *            auction phase
+         * @param buyingResources
+         *            resource buying phase
+         * @param buildingHouses
+         *            house building phase
+         * @param bureaucracy
+         *            bureaucracy phase
+         * @param checkAndBumpStep
+         *            step tracker
+         * @param powerPlantMarket
+         *            power plant market
+         * @param resourceMarket
+         *            resource market
+         * @param playerBoards
+         *            one board per player
+         * @param map
+         *            the chosen map, or {@code null} for injected tests
+         * @param areas
+         *            the selected areas, or empty for injected tests
+         */
         record Components(DeterminePlayerOrder determinePlayerOrder, AuctionPowerPlants auctionPowerPlants,
                 BuyingResources buyingResources, BuildingHouses buildingHouses, Bureaucracy bureaucracy,
                 CheckAndBumpStep checkAndBumpStep, PowerPlantMarket powerPlantMarket, ResourceMarket resourceMarket,
@@ -477,26 +571,33 @@ public final class GameControllerImpl implements GameController {
             };
         }
 
-        /** Resource refill per step: {coal, oil, garbage, uranium}. */
-        private static int[][] refillRow(final int players) {
+        /**
+         * Returns the resource refill rows for the given player count.
+         *
+         * @param players
+         *            the number of players
+         *
+         * @return three rows of {coal, oil, garbage, uranium} amounts, one per step
+         */
+        private static List<List<Integer>> refillRow(final int players) {
             return switch (players) {
-                case 3 -> new int[][] { { 4, 2, 1, 1 }, { 5, 3, 2, 1 }, { 3, 4, 3, 1 } };
-                case 4 -> new int[][] { { 5, 3, 2, 1 }, { 6, 4, 3, 2 }, { 4, 5, 4, 2 } };
-                case 5 -> new int[][] { { 5, 4, 3, 2 }, { 7, 5, 3, 3 }, { 5, 6, 5, 2 } };
-                case 6 -> new int[][] { { 7, 5, 3, 2 }, { 9, 6, 5, 3 }, { 6, 7, 6, 3 } };
+                case 3 -> List.of(List.of(4, 2, 1, 1), List.of(5, 3, 2, 1), List.of(3, 4, 3, 1));
+                case 4 -> List.of(List.of(5, 3, 2, 1), List.of(6, 4, 3, 2), List.of(4, 5, 4, 2));
+                case 5 -> List.of(List.of(5, 4, 3, 2), List.of(7, 5, 3, 3), List.of(5, 6, 5, 2));
+                case 6 -> List.of(List.of(7, 5, 3, 2), List.of(9, 6, 5, 3), List.of(6, 7, 6, 3));
                 default -> throw new IllegalArgumentException("Unsupported number of players: " + players);
             };
         }
 
         static Map<Integer, Map<Resource, Integer>> refillingPattern(final int players) {
-            final int[][] rows = refillRow(players);
+            final List<List<Integer>> rows = refillRow(players);
             final Map<Integer, Map<Resource, Integer>> pattern = new LinkedHashMap<>();
             for (int step = 1; step <= 3; step++) {
                 final Map<Resource, Integer> amounts = new EnumMap<>(Resource.class);
-                amounts.put(Resource.COAL, rows[step - 1][0]);
-                amounts.put(Resource.OIL, rows[step - 1][1]);
-                amounts.put(Resource.GARBAGE, rows[step - 1][2]);
-                amounts.put(Resource.URANIUM, rows[step - 1][3]);
+                amounts.put(Resource.COAL, rows.get(step - 1).get(0));
+                amounts.put(Resource.OIL, rows.get(step - 1).get(1));
+                amounts.put(Resource.GARBAGE, rows.get(step - 1).get(2));
+                amounts.put(Resource.URANIUM, rows.get(step - 1).get(3));
                 pattern.put(step, amounts);
             }
             return pattern;
@@ -547,269 +648,22 @@ public final class GameControllerImpl implements GameController {
 
             final Map<PlayerColor, PlayerBoardFacade> boards = new LinkedHashMap<>();
             for (final PlayerColor color : colors) {
-                final PlayerMoney money = new PlaceholderPlayerMoney();
+                final PlayerMoney money = new PlaceholderPlayerMoney(START_MONEY);
                 final PlayerPowerPlants plants = new PlayerPowerPlantsImpl(new StoreResourcesImpl(),
                         new UsePowerPlantsImpl(), new MaximumNumberOfUsablePowerPlantsImpl());
                 final PlayerResources resources = new PlayerResourcesImpl(resourceMarket, money, plants, pool);
-                boards.put(color, new PlaceholderPlayerBoardFacade(money, plants, resources));
+                boards.put(color, new PlayerBoardFacadeImpl(money, plants, resources));
             }
 
             final CheckAndBumpStep step = new CheckAndBumpStepImpl(towns, resourceMarket, powerPlantMarket, colors);
             final DeterminePlayerOrder order = new DeterminePlayerOrderImpl(colors, boards, towns, random);
             final AuctionPowerPlants auction = new PlaceholderAuctionPowerPlants();
-            final BuyingResources buying = new BuyingResourcesImpl(boards, resourceMarket);
+            final BuyingResources buying = new BuyingResourcesImpl(boards);
             final BuildingHouses building = new BuildingHousesImpl(boards, towns);
             final Bureaucracy rules = new BureaucracyImpl(boards, resourceMarket, powerPlantMarket, step);
 
             return new Components(order, auction, buying, building, rules, step, powerPlantMarket, resourceMarket,
                     List.copyOf(boards.values()), map, Set.copyOf(areas));
-        }
-    }
-
-    // Silent placeholders for collaborators that are not implemented on this branch. They intentionally
-    // perform no game logic; they only let the controller be constructed and driven through its phases.
-
-    private static final class PlaceholderResourcePool implements ResourcePool, InterfaceResourcePoolResourceMarket {
-
-        @Override
-        public boolean canTakeResourcesFromStorageSpace(final List<Resource> resources) {
-            return false;
-        }
-
-        @Override
-        public void getFromStorageSpace(final List<Resource> resources) {
-            // No-op placeholder.
-        }
-
-        @Override
-        public List<Resource> takeResources(final List<Resource> resources) {
-            return List.of();
-        }
-
-        @Override
-        public void putResources(final List<Resource> resources) {
-            // No-op placeholder.
-        }
-
-        @Override
-        public String getStateString() {
-            return "{}";
-        }
-
-        @Override
-        public String toString() {
-            return "{}";
-        }
-    }
-
-    private static final class PlaceholderPlayerMoney implements PlayerMoney {
-
-        @Override
-        public boolean hasEnoughMoney(final int amount) {
-            return false;
-        }
-
-        @Override
-        public void receiveMoney(final int numberOfTowns) {
-            // No-op placeholder.
-        }
-
-        @Override
-        public void spendMoney(final int amount) {
-            // No-op placeholder.
-        }
-    }
-
-    private static final class PlaceholderPowerPlantMarket implements PowerPlantMarket {
-
-        @Override
-        public Optional<RequestError> canTakePowerPlant(final PowerPlantNumber ppn, final int price) {
-            return Optional.empty();
-        }
-
-        @Override
-        public PowerPlant takePowerPlant(final PowerPlantNumber ppn) {
-            return new PowerPlant(new PowerPlantNumber(3), List.of(), 0, 1);
-        }
-
-        @Override
-        public void removeDiscountedPowerPlant(final int value) {
-            // No-op placeholder.
-        }
-
-        @Override
-        public void removePowerPlantsCheaperThan(final int value) {
-            // No-op placeholder.
-        }
-
-        @Override
-        public void prepareNextTurn() {
-            // No-op placeholder.
-        }
-
-        @Override
-        public boolean isStep3Start() {
-            return false;
-        }
-
-        @Override
-        public void startStep2() {
-            // No-op placeholder.
-        }
-
-        @Override
-        public void startStep3() {
-            // No-op placeholder.
-        }
-    }
-
-    private static final class PlaceholderTowns implements Towns {
-
-        @Override
-        public Variant<Integer, RequestError> buyHouses(final PlayerColor player, final List<String> townNames,
-                final int maxMoney) {
-            return Variant.success(0);
-        }
-
-        @Override
-        public int getNumberOfHouses(final PlayerColor player) {
-            return 0;
-        }
-
-        @Override
-        public int getMaxNumberOfHouses() {
-            return 0;
-        }
-
-        @Override
-        public void startStep2() {
-            // No-op placeholder.
-        }
-
-        @Override
-        public void startStep3() {
-            // No-op placeholder.
-        }
-    }
-
-    private static final class PlaceholderAuctionPowerPlants implements AuctionPowerPlants {
-
-        @Override
-        public void startPhase(final List<PlayerColor> playerOrder) {
-            // No-op placeholder.
-        }
-
-        @Override
-        public Variant<PhaseStatus, RequestError> selectPowerPlantToBid(final PlayerColor player,
-                final PowerPlantNumber ppn, final int firstBid) {
-            return Variant.success(PhaseStatus.PHASE_ENDS);
-        }
-
-        @Override
-        public Variant<PhaseStatus, RequestError> doNotWantPowerPlant(final PlayerColor player) {
-            return Variant.success(PhaseStatus.PHASE_ENDS);
-        }
-
-        @Override
-        public Variant<PhaseStatus, RequestError> bidForCurrentPowerPlant(final int playerId, final int bid) {
-            return Variant.success(PhaseStatus.PHASE_ENDS);
-        }
-
-        @Override
-        public Variant<PhaseStatus, RequestError> doNotBidForCurrentPowerPlant(final int playerId) {
-            return Variant.success(PhaseStatus.PHASE_ENDS);
-        }
-
-        @Override
-        public Variant<PhaseStatus, RequestError> removePowerPlant(final PlayerColor player, final PowerPlantNumber ppn,
-                final List<Resource> resources) {
-            return Variant.success(PhaseStatus.PHASE_ENDS);
-        }
-
-        @Override
-        public String getState() {
-            return "";
-        }
-    }
-
-    private static final class PlaceholderPlayerBoardFacade implements PlayerBoardFacade {
-
-        @SuppressWarnings("unused")
-        private final PlayerMoney money;
-        @SuppressWarnings("unused")
-        private final PlayerPowerPlants plants;
-        @SuppressWarnings("unused")
-        private final PlayerResources resources;
-
-        PlaceholderPlayerBoardFacade(final PlayerMoney money, final PlayerPowerPlants plants,
-                final PlayerResources resources) {
-            this.money = money;
-            this.plants = plants;
-            this.resources = resources;
-        }
-
-        @Override
-        public PowerPlantNumber bestPowerPlantNumber() {
-            return new PowerPlantNumber(3);
-        }
-
-        @Override
-        public int outstandingMoney() {
-            return 0;
-        }
-
-        @Override
-        public void spendMoney(final int amount) {
-            // No-op placeholder.
-        }
-
-        @Override
-        public int numberOfConnectableCities() {
-            return 0;
-        }
-
-        @Override
-        public boolean hasEnoughMoney(final int amount) {
-            return false;
-        }
-
-        @Override
-        public boolean receivePowerPlant(final PowerPlantNumber ppn, final int price) {
-            return false;
-        }
-
-        @Override
-        public Optional<RequestError> removePowerPlant(final PowerPlantNumber ppn,
-                final List<Resource> removedResources) {
-            return Optional.empty();
-        }
-
-        @Override
-        public Optional<RequestError> buyResources(final List<Resource> resources) {
-            return Optional.empty();
-        }
-
-        @Override
-        public Optional<RequestError> buyPowerPlant(final List<PowerPlantNumber> ppns,
-                final List<Resource> resourcesToBurn) {
-            return Optional.empty();
-        }
-
-        @Override
-        public Optional<RequestError> usePowerPlants(final PlayerColor player, final List<PowerPlantNumber> ppns,
-                final List<Resource> resourcesToBurn) {
-            return Optional.empty();
-        }
-
-        @Override
-        public Optional<RequestError> usePowerPlantsForFinalScoring(final PlayerColor player,
-                final List<PowerPlantNumber> ppns, final List<Resource> resourcesToBurn) {
-            return Optional.empty();
-        }
-
-        @Override
-        public String state() {
-            return "{}";
         }
     }
 }

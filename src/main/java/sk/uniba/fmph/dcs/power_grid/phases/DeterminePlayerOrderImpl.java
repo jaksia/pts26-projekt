@@ -55,8 +55,8 @@ public final class DeterminePlayerOrderImpl implements DeterminePlayerOrder {
 
     // based on rules returns player order
     private Comparator<PlayerColor> orderComparator() {
-        return Comparator.comparingInt(towns::getNumberOfHouses).reversed().thenComparing(
-                Comparator.comparingInt((PlayerColor p) -> boards.get(p).bestPowerPlantNumber().number()).reversed());
+        return Comparator.comparingInt(towns::getNumberOfHouses).reversed()
+                .thenComparing(Comparator.comparingInt(this::bestPowerPlantNumber).reversed());
     }
 
     // game result, firstly powered cities, then money, then best power plant number
@@ -65,8 +65,16 @@ public final class DeterminePlayerOrderImpl implements DeterminePlayerOrder {
     private Comparator<PlayerColor> resultComparator() {
         return Comparator.comparingInt(this::poweredCities).reversed()
                 .thenComparing(Comparator.comparingInt((PlayerColor p) -> boards.get(p).outstandingMoney()).reversed())
-                .thenComparing(Comparator.comparingInt((PlayerColor p) -> boards.get(p).bestPowerPlantNumber().number())
-                        .reversed());
+                .thenComparing(Comparator.comparingInt(this::bestPowerPlantNumber).reversed());
+    }
+
+    // A player who owns no plant yet has no best number; treat that as the lowest possible tie-breaker.
+    private int bestPowerPlantNumber(final PlayerColor player) {
+        try {
+            return boards.get(player).bestPowerPlantNumber().number();
+        } catch (IllegalStateException exception) {
+            return 0;
+        }
     }
 
     // cannot supply more houses than built houses

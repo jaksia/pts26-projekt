@@ -16,6 +16,18 @@ public interface PlayerBoardFacade {
 
     int numberOfSuppliableCities();
 
+    /**
+     * Tells whether the player currently holds more plants than the limit allows.
+     * <p>
+     * The controller consults this for the acting player after each completed atomic bidding action. A {@code true}
+     * result must be resolved by {@link #removePowerPlant(PowerPlantNumber, List)} before further auction actions or
+     * the next phase are processed.
+     * </p>
+     *
+     * @return {@code true} if a plant removal must be resolved
+     */
+    boolean isAbovePowerPlantLimit();
+
     boolean hasEnoughMoney(int amount);
 
     /**
@@ -24,19 +36,20 @@ public interface PlayerBoardFacade {
      * @param price
      *            the price paid for the power plant
      *
-     * @return {@code false} if the player is above the power plant limit; in that case no money is spent
+     * @return {@code false} if the player is above the power plant limit after receiving the plant; the price is paid
+     *         either way and the over-limit state must be resolved after the bidding action concludes
      */
     boolean receivePowerPlant(PowerPlant plant, int price);
 
     /**
-     * Removes a power plant by number and forwards the counts of resources discarded with it.
+     * Removes a power plant and discards the named resource tokens from the player's inventory.
      *
      * @param ppn
-     *            the number of the power plant to remove
+     *            the number of the power plant to remove, which may not be the most recently received plant
      * @param removedResources
-     *            the resources trashed together with the power plant
+     *            the resource tokens trashed together with the power plant
      *
-     * @return an error if the power plant cannot be removed
+     * @return an error if the plant cannot be removed or the tokens are not stored
      */
     Optional<RequestError> removePowerPlant(PowerPlantNumber ppn, List<Resource> removedResources);
 

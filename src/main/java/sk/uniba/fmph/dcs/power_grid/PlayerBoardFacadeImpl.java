@@ -1,7 +1,6 @@
 package sk.uniba.fmph.dcs.power_grid;
 
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -51,7 +50,7 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
      */
     @Override
     public PowerPlantNumber bestPowerPlantNumber() {
-        return plants.bestPowerPlant();
+        return plants.bestPowerPlantNumber();
     }
 
     /**
@@ -86,6 +85,16 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
     }
 
     /**
+     * Tells whether a plant removal must be resolved before this player's auction turn can continue.
+     *
+     * @return {@code true} if the player holds too many power plants
+     */
+    @Override
+    public boolean isAbovePowerPlantLimit() {
+        return plants.isAbovePowerPlantLimit();
+    }
+
+    /**
      * Checks whether the player can afford the given amount.
      *
      * @param amount
@@ -99,34 +108,33 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
     }
 
     /**
-     * Adds a plant to the board and pays its price only if the plant was accepted.
+     * Adds a plant to the board and pays its price.
      *
      * @param plant
      *            the plant taken from the market
      * @param price
      *            the price paid for the plant
      *
-     * @return {@code false} if the plant limit was reached; in that case no money is spent
+     * @return {@code false} if the player is now above the limit; the plant was acquired and paid for, and the removal
+     *         must be resolved after the bidding action concludes
      */
     @Override
     public boolean receivePowerPlant(final PowerPlant plant, final int price) {
         Objects.requireNonNull(plant, "plant must not be null");
-        if (!plants.receivePowerPlant(plant)) {
-            return false;
-        }
+        boolean withinLimit = plants.receivePowerPlant(plant);
         spendMoney(price);
-        return true;
+        return withinLimit;
     }
 
     /**
-     * Removes a power plant by number and forwards the counts of resources discarded with it.
+     * Removes a power plant and discards the named resource tokens from the player's inventory.
      *
      * @param ppn
      *            the number of the power plant to remove
      * @param removedResources
-     *            the resources trashed together with the power plant
+     *            the resource tokens trashed together with the power plant
      *
-     * @return an error if the power plant cannot be removed
+     * @return an error if the plant cannot be removed or the tokens are not stored
      */
     @Override
     public Optional<RequestError> removePowerPlant(final PowerPlantNumber ppn, final List<Resource> removedResources) {
@@ -135,7 +143,8 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
         if (removedResources.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("removedResources must not contain null values");
         }
-        return plants.removePowerPlant(ppn, getResourceCounts(removedResources));
+        // The resource component owns both the inventory and the return of discarded tokens to the pool.
+        return resources.removePowerPlant(ppn, removedResources);
     }
 
     /**
@@ -230,21 +239,5 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
             builder.append(numbers.get(i).number());
         }
         return builder.append("]}").toString();
-    }
-
-    /**
-     * Converts a flat resource list into counts for plant removal.
-     *
-     * @param resources
-     *            the resources to count
-     *
-     * @return a map from resource type to the number of occurrences
-     */
-    private static Map<Resource, Integer> getResourceCounts(final List<Resource> resources) {
-        Map<Resource, Integer> map = new HashMap<>();
-        for (Resource resource : resources) {
-            map.merge(resource, 1, Integer::sum);
-        }
-        return map;
     }
 }

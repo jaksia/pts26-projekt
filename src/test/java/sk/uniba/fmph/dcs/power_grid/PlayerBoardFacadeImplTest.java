@@ -2,6 +2,7 @@ package sk.uniba.fmph.dcs.power_grid;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -41,10 +42,10 @@ public class PlayerBoardFacadeImplTest {
     }
 
     /**
-     * A plant rejected by the plant limit costs no money.
+     * An over-limit plant is still paid for; the false return requests a removal after the bidding action.
      */
     @Test
-    public void doesNotPayWhenPlayerIsAboveThePlantLimit() {
+    public void paysAndSignalsWhenPlayerGoesAboveThePlantLimit() {
         MoneyFake money = new MoneyFake(10);
         PlantsFake plants = new PlantsFake();
         plants.accept = false;
@@ -52,21 +53,37 @@ public class PlayerBoardFacadeImplTest {
         boolean received = facade(money, plants, new ResourcesFake()).receivePowerPlant(PLANT, 4);
 
         assertFalse(received);
-        assertEquals(10, money.currentMoney());
+        assertSame(PLANT, plants.received);
+        assertEquals(6, money.currentMoney());
     }
 
     /**
-     * Removal uses the plant number and forwards counts of the discarded resources.
+     * The controller can ask the facade whether a removal prompt is required.
      */
     @Test
-    public void removesPlantByItsNumberAndCountsRemovedResources() {
+    public void reportsWhetherThePlayerIsAboveThePlantLimit() {
         PlantsFake plants = new PlantsFake();
+        PlayerBoardFacade facade = facade(new MoneyFake(10), plants, new ResourcesFake());
+
+        assertFalse(facade.isAbovePowerPlantLimit());
+        plants.aboveLimit = true;
+        assertTrue(facade.isAbovePowerPlantLimit());
+    }
+
+    /**
+     * Removal is delegated to the resource component, which owns both tokens and plants.
+     */
+    @Test
+    public void removesPlantThroughTheResourceComponentWithOriginalTokens() {
+        PlantsFake plants = new PlantsFake();
+        ResourcesFake resources = new ResourcesFake();
         List<Resource> removedResources = List.of(Resource.COAL, Resource.OIL, Resource.COAL);
 
-        assertEquals(Optional.empty(), facade(new MoneyFake(10), plants, new ResourcesFake())
-                .removePowerPlant(PLANT.number(), removedResources));
-        assertEquals(PLANT.number(), plants.removed);
-        assertEquals(Map.of(Resource.COAL, 2, Resource.OIL, 1), plants.removedResources);
+        assertEquals(Optional.empty(),
+                facade(new MoneyFake(10), plants, resources).removePowerPlant(PLANT.number(), removedResources));
+        assertNull(plants.removed);
+        assertEquals(PLANT.number(), resources.removed);
+        assertEquals(removedResources, resources.removedResources);
     }
 
     /**
@@ -205,13 +222,13 @@ public class PlayerBoardFacadeImplTest {
      */
     private static final class PlantsFake implements PlayerPowerPlants {
         private boolean accept = true;
+        private boolean aboveLimit;
         private PowerPlant received;
         private PowerPlantNumber removed;
-        private Map<Resource, Integer> removedResources;
         private List<PowerPlantNumber> owned = List.of();
 
         @Override
-        public PowerPlantNumber bestPowerPlant() {
+        public PowerPlantNumber bestPowerPlantNumber() {
             return PLANT.number();
         }
 
@@ -227,10 +244,13 @@ public class PlayerBoardFacadeImplTest {
         }
 
         @Override
+        public boolean isAbovePowerPlantLimit() {
+            return aboveLimit;
+        }
+
+        @Override
         public Optional<RequestError> removePowerPlant(final PowerPlantNumber ppn,
                 final Map<Resource, Integer> newResources) {
-            removed = ppn;
-            removedResources = newResources;
             return Optional.empty();
         }
 
@@ -257,6 +277,8 @@ public class PlayerBoardFacadeImplTest {
     private static final class ResourcesFake implements PlayerResources {
         private Variant<Integer, RequestError> response = Variant.success(0);
         private Map<Resource, Integer> stored = Map.of();
+        private PowerPlantNumber removed;
+        private List<Resource> removedResources;
 
         private void respondWith(final Variant<Integer, RequestError> response) {
             this.response = response;
@@ -270,6 +292,8 @@ public class PlayerBoardFacadeImplTest {
         @Override
         public Optional<RequestError> removePowerPlant(final PowerPlantNumber ppn,
                 final List<Resource> removedResources) {
+            removed = ppn;
+            this.removedResources = removedResources;
             return Optional.empty();
         }
 

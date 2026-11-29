@@ -16,7 +16,7 @@ public final class StoreResourcesImpl implements StoreResources {
     private static final int HYBRID_RESOURCE_TYPES = 2;
 
     @Override
-    public boolean canStoreResources(final Map<Resource, Integer> resources, final List<PowerPlant> powerPlants) {
+    public boolean canStoreResources(final List<PowerPlant> powerPlants, final Map<Resource, Integer> resources) {
         validate(resources);
 
         // Type-specific capacity is filled first: it cannot be used by another type.

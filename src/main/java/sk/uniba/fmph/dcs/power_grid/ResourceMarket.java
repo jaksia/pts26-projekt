@@ -5,6 +5,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public final class ResourceMarket {
 
@@ -91,7 +92,15 @@ public final class ResourceMarket {
         }
     }
 
-    public Integer getPrice(final List<Resource> desired) {
+    /**
+     * Quotes the price for the requested tokens, including any tokens taken from pool storage.
+     *
+     * @param desired
+     *            the resource tokens the player wants to buy
+     *
+     * @return the total price, or empty if the market and pool storage cannot supply the request
+     */
+    public Optional<Integer> getPrice(final List<Resource> desired) {
         int totalPrice = 0;
         List<Resource> unavailable = new ArrayList<>();
         Map<Resource, Integer> desiredCounts = count(desired);
@@ -115,12 +124,12 @@ public final class ResourceMarket {
         }
 
         if (unavailable.isEmpty()) {
-            return totalPrice;
+            return Optional.of(totalPrice);
         }
         if (pool.canTakeResourcesFromStorageSpace(unavailable)) {
-            return totalPrice;
+            return Optional.of(totalPrice);
         }
-        return null;
+        return Optional.empty();
     }
 
     public void takeResources(final List<Resource> resourcesToTake) {

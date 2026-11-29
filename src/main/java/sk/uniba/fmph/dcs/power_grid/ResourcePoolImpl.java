@@ -8,9 +8,22 @@ import java.util.Map;
 
 /**
  * Default implementation of the common resource supply.
+ * <p>
+ * The 84 resource tokens (24 coal, 24 oil, 24 garbage, 12 uranium — rulebook p. 2) are split between the {@code supply}
+ * next to the market (p. 3) and, on the USA map only, the coal storage space (p. 3); the constructor receives both
+ * parts, so no map-specific setup is invented here.
+ * </p>
+ * <p>
+ * {@link #takeResources(List)} removes only the tokens the supply can provide and returns them (partial resupply is
+ * expected when resources are hoarded on plants — rulebook p. 7). {@link #putResources(List)} returns tokens to the
+ * supply, never to the market (rulebook pp. 5–6). {@link #getFromStorageSpace(List)} is the green interface's storage
+ * abstraction; its contents are injected through the constructor.
+ * </p>
  */
 public final class ResourcePoolImpl implements ResourcePool {
 
+    // Physical token counts (rulebook p. 2). They coincide with ResourceMarket.MAX_RESOURCES (market slot counts) by
+    // value only; keep the two independent.
     private static final Map<Resource, Integer> TOTAL_TOKENS = Map.of(Resource.COAL, 24, Resource.OIL, 24,
             Resource.GARBAGE, 24, Resource.URANIUM, 12);
 

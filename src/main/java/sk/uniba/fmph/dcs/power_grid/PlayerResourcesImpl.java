@@ -79,14 +79,14 @@ public final class PlayerResourcesImpl implements PlayerResources {
         if (!powerPlants.canStoreResources(afterPurchase)) {
             return Optional.of(new RequestError("Resources do not fit into the player's power plants."));
         }
-        Integer price = market.getPrice(requested);
-        if (price == null) {
+        Optional<Integer> price = market.getPrice(requested);
+        if (price.isEmpty()) {
             return Optional.of(new RequestError("Resources are not available in the market or storage."));
         }
-        if (!money.hasEnoughMoney(price)) {
-            return Optional.of(new RequestError("Not enough money to buy resources: " + price));
+        if (!money.hasEnoughMoney(price.get())) {
+            return Optional.of(new RequestError("Not enough money to buy resources: " + price.get()));
         }
-        money.spendMoney(price);
+        money.spendMoney(price.get());
         market.takeResources(requested);
         resources.clear();
         resources.putAll(afterPurchase);

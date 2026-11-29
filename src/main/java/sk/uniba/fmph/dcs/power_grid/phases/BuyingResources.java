@@ -14,7 +14,7 @@ public interface BuyingResources {
 
     void startPhase(List<PlayerColor> playerOrder);
 
-    Variant<PhaseStatus, RequestError> buyResources(PlayerColor player, List<Resource> removedResources);
+    Variant<PhaseStatus, RequestError> buyResources(PlayerColor player, List<Resource> resources);
 
     String getState();
 }

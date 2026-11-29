@@ -10,9 +10,10 @@ import java.util.List;
  * </p>
  * <p>
  * {@link #bidForCurrentPowerPlant(int, int)} can finish the bidding when nobody else can bid. Similarly,
- * {@link #doNotBidForCurrentPowerPlant(int)} may end the bidding process. After a player wins the bidding and has too
- * many power plants, the player must remove a power plant and possibly some resources using
- * {@link #removePowerPlant(int, int, String)}.
+ * {@link #doNotBidForCurrentPowerPlant(int)} may end the bidding process. Auctioning a plant always adds it to the
+ * acting player's board. After every completed atomic bidding action, including the final one, the controller checks
+ * that player's over-limit flag and requires {@link #removePowerPlant(int, int, String)} before another auction action
+ * or the next phase is processed. The plant just won cannot be the one removed.
  * </p>
  */
 public interface PowerGridRulesGameInterface {

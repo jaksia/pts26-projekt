@@ -31,12 +31,12 @@ public final class PlaceholderAuctionPowerPlants implements AuctionPowerPlants {
     }
 
     @Override
-    public Variant<PhaseStatus, RequestError> bidForCurrentPowerPlant(final int playerId, final int bid) {
+    public Variant<PhaseStatus, RequestError> bidForCurrentPowerPlant(final PlayerColor player, final int bid) {
         return Variant.success(PhaseStatus.PHASE_ENDS);
     }
 
     @Override
-    public Variant<PhaseStatus, RequestError> doNotBidForCurrentPowerPlant(final int playerId) {
+    public Variant<PhaseStatus, RequestError> doNotBidForCurrentPowerPlant(final PlayerColor player) {
         return Variant.success(PhaseStatus.PHASE_ENDS);
     }
 

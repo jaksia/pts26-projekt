@@ -1,11 +1,14 @@
 package sk.uniba.fmph.dcs.power_grid;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
  * Minimal stand-in for the map towns. Building is free and always succeeds; no houses are tracked.
  */
 public final class PlaceholderTowns implements Towns {
+    public PlaceholderTowns(final Connections connections, final Collection<String> cities) {
+    }
 
     @Override
     public Variant<Integer, RequestError> buyHouses(final PlayerColor player, final List<String> townNames,

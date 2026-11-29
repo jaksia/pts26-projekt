@@ -1,169 +1,212 @@
 package sk.uniba.fmph.dcs.power_grid;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.OptionalInt;
-import java.util.PriorityQueue;
 import java.util.Set;
 
 /**
- * The game map as an immutable undirected weighted graph: vertices are cities (each belongs to one region), edges are
- * connections with a cost (0 is allowed).
+ * Static data for an official Power Grid map: city sets per area and the list of direct connections.
  * <p>
- * Regions are numbered 1..N in the order of {@link #regions()}; this number is the "area" used to choose the playing
- * zone.
- * <ul>
- * <li>Germany: 1 northwest, 2 northeast, 3 west, 4 east, 5 southwest, 6 southeast</li>
- * <li>USA: 1 northwest, 2 west, 3 southwest, 4 central, 5 south, 6 east, 7 northeast</li>
- * </ul>
+ * The class answers only two game questions: which edges exist in a chosen zone and whether that zone is one connected
+ * network. It does not build networks or price paths; setup turns the chosen edges into a {@link ConnectionsImpl},
+ * which owns connection-cost calculation.
+ * </p>
  * <p>
- * Typical use:
- *
- * <pre>{@code
- * MapGraph zone = MapGraph.germany().restrictedToAreas(Set.of(1, 3, 5));
- * int cost = zone.calculateConnectingCost(List.of("essen"), List.of("koeln", "aachen"));
- * }</pre>
+ * Areas are numbered from 1 in the order of the city data: Germany uses green, brown, yellow, red, cyan, purple; the
+ * USA uses purple, cyan, red, yellow, brown, green. A city belongs to one area, but an edge may cross a boundary; an
+ * edge is kept only when both endpoints are selected.
+ * </p>
+ * MapGraph is considered a setup helper to Connections---their implementations are intertwined; ConnectionsImpl.Edge is
+ * used, the dependency is by design
  */
 public final class MapGraph {
 
+    private static final MapGraph GERMANY = new MapGraph("germany",
+            Map.of(1, Set.of("flensburg", "kiel", "hamburg", "hannover", "bremen", "wilhelmshaven", "cuxhaven"), 2,
+                    Set.of("luebeck", "rostock", "schwerin", "stralsund", "magdeburg", "berlin", "frankfurt_oder"), 3,
+                    Set.of("halle", "leipzig", "dresden", "erfurt", "fulda", "wuerzburg", "nuernberg"), 4,
+                    Set.of("osnabrueck", "muenster", "essen", "duisburg", "dortmund", "duesseldorf", "kassel"), 5,
+                    Set.of("aachen", "koeln", "trier", "mainz", "frankfurt", "saarbruecken", "mannheim"), 6,
+                    Set.of("freiburg", "stuttgart", "konstanz", "augsburg", "regensburg", "muenchen", "passau")),
+            List.of(edge("flensburg", "kiel", 4), edge("kiel", "hamburg", 8), edge("kiel", "luebeck", 4),
+                    edge("hamburg", "hannover", 17), edge("hamburg", "bremen", 11), edge("hamburg", "cuxhaven", 11),
+                    edge("hamburg", "luebeck", 6), edge("hamburg", "schwerin", 8), edge("bremen", "wilhelmshaven", 11),
+                    edge("bremen", "hannover", 10), edge("bremen", "cuxhaven", 8), edge("bremen", "osnabrueck", 11),
+                    edge("hannover", "schwerin", 19), edge("hannover", "magdeburg", 15), edge("hannover", "erfurt", 19),
+                    edge("hannover", "osnabrueck", 16), edge("hannover", "kassel", 15),
+                    edge("wilhelmshaven", "osnabrueck", 14), edge("luebeck", "schwerin", 6),
+                    edge("schwerin", "rostock", 6), edge("schwerin", "stralsund", 19), edge("schwerin", "berlin", 18),
+                    edge("schwerin", "magdeburg", 16), edge("stralsund", "rostock", 19),
+                    edge("stralsund", "berlin", 15), edge("berlin", "magdeburg", 10),
+                    edge("berlin", "frankfurt_oder", 6), edge("berlin", "halle", 17), edge("magdeburg", "halle", 11),
+                    edge("frankfurt_oder", "leipzig", 21), edge("frankfurt_oder", "dresden", 16),
+                    edge("halle", "leipzig", 0), edge("leipzig", "dresden", 13), edge("erfurt", "halle", 6),
+                    edge("erfurt", "dresden", 19), edge("erfurt", "nuernberg", 21), edge("erfurt", "fulda", 13),
+                    edge("erfurt", "kassel", 15), edge("fulda", "wuerzburg", 11), edge("fulda", "kassel", 8),
+                    edge("fulda", "frankfurt", 8), edge("wuerzburg", "nuernberg", 8),
+                    edge("wuerzburg", "frankfurt", 13), edge("wuerzburg", "mannheim", 10),
+                    edge("wuerzburg", "stuttgart", 12), edge("wuerzburg", "augsburg", 19),
+                    edge("nuernberg", "augsburg", 18), edge("nuernberg", "regensburg", 12),
+                    edge("osnabrueck", "muenster", 7), edge("osnabrueck", "kassel", 20), edge("muenster", "essen", 6),
+                    edge("muenster", "dortmund", 2), edge("essen", "duisburg", 0), edge("essen", "duesseldorf", 2),
+                    edge("essen", "dortmund", 5), edge("dortmund", "kassel", 18), edge("dortmund", "koeln", 10),
+                    edge("dortmund", "frankfurt", 20), edge("kassel", "frankfurt", 13),
+                    edge("duesseldorf", "aachen", 9), edge("duesseldorf", "koeln", 4), edge("aachen", "koeln", 7),
+                    edge("aachen", "trier", 19), edge("trier", "koeln", 20), edge("trier", "mainz", 18),
+                    edge("trier", "saarbruecken", 11), edge("mainz", "frankfurt", 0), edge("mainz", "koeln", 21),
+                    edge("mainz", "saarbruecken", 10), edge("mainz", "mannheim", 11),
+                    edge("mannheim", "saarbruecken", 16), edge("mannheim", "stuttgart", 6),
+                    edge("stuttgart", "saarbruecken", 17), edge("stuttgart", "freiburg", 16),
+                    edge("stuttgart", "konstanz", 16), edge("stuttgart", "augsburg", 15),
+                    edge("konstanz", "freiburg", 14), edge("konstanz", "augsburg", 17),
+                    edge("regensburg", "augsburg", 13), edge("regensburg", "muenchen", 10),
+                    edge("regensburg", "passau", 12), edge("augsburg", "muenchen", 6), edge("passau", "muenchen", 14)));
+
+    private static final MapGraph USA = new MapGraph("usa",
+            Map.of(1, Set.of("seattle", "portland", "boise", "billings", "cheyenne", "denver", "omaha"), 2,
+                    Set.of("sanfrancisco", "losangeles", "sandiego", "lasvegas", "saltlakecity", "phoenix", "santafe"),
+                    3, Set.of("kansascity", "oklahomacity", "dallas", "houston", "memphis", "birmingham", "neworleans"),
+                    4, Set.of("fargo", "duluth", "minneapolis", "chicago", "stlouis", "cincinnati", "knoxville"), 5,
+                    Set.of("detroit", "buffalo", "pittsburgh", "boston", "newyork", "philadelphia", "washington"), 6,
+                    Set.of("norfolk", "raleigh", "atlanta", "savannah", "jacksonville", "tampa", "miami")),
+            List.of(edge("seattle", "portland", 3), edge("seattle", "boise", 12), edge("seattle", "billings", 9),
+                    edge("portland", "boise", 13), edge("portland", "sanfrancisco", 24), edge("boise", "billings", 12),
+                    edge("boise", "sanfrancisco", 23), edge("boise", "saltlakecity", 8),
+                    edge("billings", "cheyenne", 9), edge("billings", "fargo", 17), edge("billings", "minneapolis", 18),
+                    edge("cheyenne", "denver", 0), edge("cheyenne", "omaha", 14), edge("cheyenne", "minneapolis", 18),
+                    edge("denver", "saltlakecity", 21), edge("denver", "santafe", 13), edge("denver", "kansascity", 16),
+                    edge("omaha", "kansascity", 5), edge("omaha", "minneapolis", 8), edge("omaha", "chicago", 12),
+                    edge("sanfrancisco", "losangeles", 9), edge("sanfrancisco", "lasvegas", 14),
+                    edge("sanfrancisco", "saltlakecity", 27), edge("losangeles", "sandiego", 3),
+                    edge("losangeles", "lasvegas", 9), edge("sandiego", "lasvegas", 9), edge("sandiego", "phoenix", 14),
+                    edge("lasvegas", "saltlakecity", 18), edge("lasvegas", "phoenix", 15),
+                    edge("lasvegas", "santafe", 27), edge("saltlakecity", "santafe", 28),
+                    edge("phoenix", "santafe", 18), edge("santafe", "kansascity", 16),
+                    edge("santafe", "oklahomacity", 15), edge("santafe", "dallas", 16), edge("santafe", "houston", 20),
+                    edge("kansascity", "oklahomacity", 8), edge("kansascity", "memphis", 12),
+                    edge("kansascity", "chicago", 8), edge("kansascity", "stlouis", 6),
+                    edge("oklahomacity", "dallas", 3), edge("oklahomacity", "memphis", 14),
+                    edge("dallas", "houston", 5), edge("dallas", "memphis", 12), edge("dallas", "neworleans", 12),
+                    edge("houston", "neworleans", 8), edge("memphis", "birmingham", 6),
+                    edge("memphis", "neworleans", 7), edge("memphis", "stlouis", 7),
+                    edge("birmingham", "neworleans", 11), edge("birmingham", "atlanta", 3),
+                    edge("birmingham", "jacksonville", 9), edge("neworleans", "jacksonville", 16),
+                    edge("fargo", "duluth", 6), edge("fargo", "minneapolis", 6), edge("duluth", "minneapolis", 5),
+                    edge("duluth", "chicago", 12), edge("duluth", "detroit", 15), edge("minneapolis", "chicago", 8),
+                    edge("chicago", "stlouis", 10), edge("chicago", "cincinnati", 7), edge("chicago", "detroit", 7),
+                    edge("stlouis", "cincinnati", 12), edge("stlouis", "atlanta", 12),
+                    edge("cincinnati", "knoxville", 6), edge("cincinnati", "detroit", 4),
+                    edge("cincinnati", "pittsburgh", 7), edge("knoxville", "atlanta", 5),
+                    edge("knoxville", "raleigh", 11), edge("detroit", "buffalo", 7), edge("detroit", "pittsburgh", 6),
+                    edge("buffalo", "pittsburgh", 7), edge("buffalo", "newyork", 8),
+                    edge("pittsburgh", "washington", 6), edge("pittsburgh", "raleigh", 7), edge("boston", "newyork", 3),
+                    edge("newyork", "philadelphia", 0), edge("philadelphia", "washington", 3),
+                    edge("washington", "norfolk", 5), edge("norfolk", "raleigh", 3), edge("raleigh", "atlanta", 7),
+                    edge("raleigh", "savannah", 7), edge("atlanta", "savannah", 7), edge("savannah", "jacksonville", 0),
+                    edge("jacksonville", "tampa", 4), edge("tampa", "miami", 4)));
+
+    private final String name;
+    private final Map<Integer, Set<String>> areas;
+    private final List<ConnectionsImpl.Edge> edges;
+
     /**
-     * A city (vertex).
+     * Creates a map from area city sets and its master edge list.
      *
-     * @param id
-     *            stable identifier used in connections
      * @param name
-     *            human-readable name
-     * @param region
-     *            region name this city belongs to
+     *            name reported in game state
+     * @param areas
+     *            consecutive area numbers mapped to their city ids
+     * @param edges
+     *            every direct connection on the map
      */
-    public record City(String id, String name, String region) {
-    }
-
-    private final List<String> regions;
-    private final Map<String, City> cities;
-    private final Map<String, Map<String, Integer>> adjacency;
-
-    private MapGraph(final List<String> regions, final Map<String, City> cities,
-            final Map<String, Map<String, Integer>> adjacency) {
-        this.regions = List.copyOf(regions);
-        this.cities = Collections.unmodifiableMap(cities);
-        this.adjacency = adjacency;
+    public MapGraph(final String name, final Map<Integer, Set<String>> areas, final List<ConnectionsImpl.Edge> edges) {
+        this.name = Objects.requireNonNull(name, "name");
+        this.areas = copyAreas(Objects.requireNonNull(areas, "areas"));
+        this.edges = List.copyOf(Objects.requireNonNull(edges, "edges"));
+        validate();
     }
 
     /**
-     * Regions in area-number order (area n is {@code regions().get(n - 1)}).
+     * Returns the official German map.
      *
-     * @return unmodifiable list of region names
+     * @return shared immutable map data
      */
-    public List<String> regions() {
-        return regions;
+    public static MapGraph germany() {
+        return GERMANY;
     }
 
     /**
-     * All city ids, in definition order.
+     * Returns the official USA map.
      *
-     * @return unmodifiable set of city ids
+     * @return shared immutable map data
      */
-    public Set<String> cities() {
-        return cities.keySet();
-    }
-
-    public boolean hasCity(final String id) {
-        return cities.containsKey(id);
-    }
-
-    public City city(final String id) {
-        return requireCity(id);
-    }
-
-    public String regionOf(final String id) {
-        return requireCity(id).region();
+    public static MapGraph usa() {
+        return USA;
     }
 
     /**
-     * Ids of the cities in the given region.
+     * Returns the map name used in game state.
      *
-     * @param region
-     *            the region name
-     *
-     * @return ids of the cities in that region, in definition order
+     * @return map name
      */
-    public Set<String> citiesInRegion(final String region) {
-        final Set<String> result = new LinkedHashSet<>();
-        for (final City city : cities.values()) {
-            if (city.region().equals(region)) {
-                result.add(city.id());
-            }
-        }
-        return result;
+    public String name() {
+        return name;
     }
 
     /**
-     * Cities directly connected to the given one.
+     * Selects the connections available in a playing zone.
+     * <p>
+     * The zone is the union of the chosen areas' cities. A master edge is kept only when both of its endpoints are in
+     * that union, so cross-area edges survive while outside edges do not.
+     * </p>
      *
-     * @param id
-     *            id of the city
+     * @param selectedAreas
+     *            1-based area numbers chosen for the game
      *
-     * @return ids of its direct neighbours
+     * @return unmodifiable master edges restricted to the zone
      */
-    public Set<String> neighbours(final String id) {
-        requireCity(id);
-        return Collections.unmodifiableSet(adjacency.get(id).keySet());
+    public List<ConnectionsImpl.Edge> edgesForAreas(final Set<Integer> selectedAreas) {
+        return edgesWithin(selectedCities(selectedAreas));
     }
 
     /**
-     * Cost of the direct connection of two cities, or empty if they are not directly connected.
+     * Checks that every city in the selected areas belongs to one network.
+     * <p>
+     * This deliberately starts from the city sets, not just from edge endpoints: a city with no edges is still in the
+     * zone and must make it disconnected.
+     * </p>
      *
-     * @param a
-     *            id of the first city
-     * @param b
-     *            id of the second city
+     * @param selectedAreas
+     *            1-based area numbers chosen for the game
      *
-     * @return the connection cost, or an empty optional if there is no direct connection
+     * @return {@code true} when the zone is connected (the empty zone counts as connected)
      */
-    public OptionalInt directCost(final String a, final String b) {
-        requireCity(a);
-        requireCity(b);
-        final Integer cost = adjacency.get(a).get(b);
-        return cost == null ? OptionalInt.empty() : OptionalInt.of(cost);
-    }
-
-    public int numberOfCities() {
-        return cities.size();
-    }
-
-    public int numberOfConnections() {
-        int sum = 0;
-        for (final Map<String, Integer> edges : adjacency.values()) {
-            sum += edges.size();
-        }
-        return sum / 2;
-    }
-
-    /**
-     * Whether every city can be reached from every other one.
-     *
-     * @return {@code true} when the graph has a single connected component
-     */
-    public boolean isConnected() {
+    public boolean areasAreConnected(final Set<Integer> selectedAreas) {
+        final Set<String> cities = selectedCities(selectedAreas);
         if (cities.isEmpty()) {
             return true;
         }
-        final String start = cities.keySet().iterator().next();
-        final Set<String> seen = new HashSet<>(Set.of(start));
-        final ArrayDeque<String> queue = new ArrayDeque<>(List.of(start));
+
+        final Map<String, Set<String>> adjacency = new HashMap<>();
+        for (final String city : cities) {
+            adjacency.put(city, new HashSet<>());
+        }
+        for (final ConnectionsImpl.Edge edge : edgesWithin(cities)) {
+            adjacency.get(edge.cityA()).add(edge.cityB());
+            adjacency.get(edge.cityB()).add(edge.cityA());
+        }
+
+        final String start = cities.iterator().next();
+        final Set<String> seen = new HashSet<>();
+        final ArrayDeque<String> queue = new ArrayDeque<>();
+        seen.add(start);
+        queue.add(start);
         while (!queue.isEmpty()) {
-            for (final String next : adjacency.get(queue.poll()).keySet()) {
+            for (final String next : adjacency.get(queue.remove())) {
                 if (seen.add(next)) {
                     queue.add(next);
                 }
@@ -172,340 +215,93 @@ public final class MapGraph {
         return seen.size() == cities.size();
     }
 
-    // playing zone
-
     /**
-     * The sub-graph made of the given areas (1-based region numbers): only their cities and the connections between
-     * them. Its {@link #regions()} are just the chosen regions.
+     * Copies area sets so callers cannot change map data after construction.
      *
-     * @param areas
-     *            the 1-based region numbers to keep
+     * @param source
+     *            area mapping supplied by the caller
      *
-     * @return the sub-graph restricted to those areas
+     * @return immutable area mapping
      */
-    public MapGraph restrictedToAreas(final Set<Integer> areas) {
-        Objects.requireNonNull(areas, "areas");
-        final Set<String> chosen = new HashSet<>();
-        for (final int area : areas) {
-            if (area < 1 || area > regions.size()) {
-                throw new IllegalArgumentException("Area must be 1 to " + regions.size() + ", got " + area);
-            }
-            chosen.add(regions.get(area - 1));
-        }
-        final List<String> chosenRegions = new ArrayList<>();
-        for (final String region : regions) {
-            if (chosen.contains(region)) {
-                chosenRegions.add(region);
-            }
-        }
-        final Map<String, City> keptCities = new LinkedHashMap<>();
-        for (final City city : cities.values()) {
-            if (chosen.contains(city.region())) {
-                keptCities.put(city.id(), city);
-            }
-        }
-        final Map<String, Map<String, Integer>> keptEdges = new HashMap<>();
-        for (final String id : keptCities.keySet()) {
-            final Map<String, Integer> edges = new LinkedHashMap<>();
-            adjacency.get(id).forEach((other, cost) -> {
-                if (keptCities.containsKey(other)) {
-                    edges.put(other, cost);
-                }
-            });
-            keptEdges.put(id, edges);
-        }
-        return new MapGraph(chosenRegions, keptCities, keptEdges);
+    private static Map<Integer, Set<String>> copyAreas(final Map<Integer, Set<String>> source) {
+        final Map<Integer, Set<String>> copy = new HashMap<>();
+        source.forEach((number, cities) -> copy.put(number, Set.copyOf(cities)));
+        return Map.copyOf(copy);
     }
 
     /**
-     * Whether the given areas form one connected playing zone (no area is cut off from the rest).
-     *
-     * @param areas
-     *            the 1-based region numbers to check
-     *
-     * @return {@code true} when the selected areas form a connected zone
+     * Validates the shape of the static data before it is used in setup.
      */
-    public boolean areasAreConnected(final Set<Integer> areas) {
-        return restrictedToAreas(areas).isConnected();
-    }
+    private void validate() {
+        for (int number = 1; number <= areas.size(); number++) {
+            if (!areas.containsKey(number)) {
+                throw new IllegalArgumentException("Missing area " + number);
+            }
+            if (areas.get(number).isEmpty()) {
+                throw new IllegalArgumentException("Area " + number + " has no cities");
+            }
+        }
 
-    // connection costs
-
-    /**
-     * Cheapest cost of joining {@code target} to the network {@code owned}: the cheapest path from any owned city to
-     * the target, going through any cities. 0 if the network is empty (the first city costs nothing) or already
-     * contains the target. Empty if the target cannot be reached.
-     *
-     * @param owned
-     *            ids of the cities already in the network
-     * @param target
-     *            id of the city to connect
-     *
-     * @return the cheapest connection cost, or an empty optional if the target cannot be reached
-     */
-    public OptionalInt cheapestConnectionCost(final Collection<String> owned, final String target) {
-        requireCity(target);
-        for (final String id : owned) {
-            requireCity(id);
-        }
-        if (owned.isEmpty() || owned.contains(target)) {
-            return OptionalInt.of(0);
-        }
-        final Map<String, Integer> best = new HashMap<>();
-        final PriorityQueue<Map.Entry<String, Integer>> queue = new PriorityQueue<>(
-                Map.Entry.comparingByValue(Comparator.naturalOrder()));
-        for (final String id : owned) {
-            best.put(id, 0);
-            queue.add(Map.entry(id, 0));
-        }
-        while (!queue.isEmpty()) {
-            final Map.Entry<String, Integer> current = queue.poll();
-            if (current.getValue() > best.getOrDefault(current.getKey(), Integer.MAX_VALUE)) {
-                continue;
+        final Set<String> allCities = new HashSet<>();
+        areas.values().forEach(allCities::addAll);
+        for (final ConnectionsImpl.Edge edge : edges) {
+            if (!allCities.contains(edge.cityA()) || !allCities.contains(edge.cityB())) {
+                throw new IllegalArgumentException("Edge has an unknown city: " + edge);
             }
-            if (current.getKey().equals(target)) {
-                return OptionalInt.of(current.getValue());
+            if (edge.cityA().equals(edge.cityB())) {
+                throw new IllegalArgumentException("Self connection: " + edge.cityA());
             }
-            for (final Map.Entry<String, Integer> edge : adjacency.get(current.getKey()).entrySet()) {
-                final int cost = current.getValue() + edge.getValue();
-                if (cost < best.getOrDefault(edge.getKey(), Integer.MAX_VALUE)) {
-                    best.put(edge.getKey(), cost);
-                    queue.add(Map.entry(edge.getKey(), cost));
-                }
+            if (edge.cost() < 0) {
+                throw new IllegalArgumentException("Negative connection cost: " + edge.cost());
             }
         }
-        return OptionalInt.empty();
     }
 
     /**
-     * Total connection cost of buying the cities {@code to} (in this order) by a player who already owns the cities
-     * {@code from}. Each new city is joined to the network as it was just before (owned cities plus the cities bought
-     * earlier in the list), so the order matters.
+     * Resolves area numbers to the cities they contain.
      *
-     * @param from
-     *            ids of the cities already owned
-     * @param to
-     *            ids of the cities to buy, in purchase order
+     * @param selectedAreas
+     *            1-based area numbers
      *
-     * @return the total connection cost of buying the cities in that order
-     *
-     * @throws IllegalArgumentException
-     *             for an unknown city or one that cannot be reached in this graph
+     * @return union of the selected city sets
      */
-    public int calculateConnectingCost(final List<String> from, final List<String> to) {
-        final Set<String> network = new LinkedHashSet<>(from);
-        int total = 0;
-        for (final String target : to) {
-            if (network.contains(target)) {
-                throw new IllegalArgumentException("City already owned or listed twice: " + target);
+    private Set<String> selectedCities(final Set<Integer> selectedAreas) {
+        Objects.requireNonNull(selectedAreas, "areas");
+        final Set<String> cities = new HashSet<>();
+        for (final Integer area : selectedAreas) {
+            if (area == null || area < 1 || area > areas.size()) {
+                throw new IllegalArgumentException("Area must be 1 to " + areas.size() + ", got " + area + ".");
             }
-            total += cheapestConnectionCost(network, target)
-                    .orElseThrow(() -> new IllegalArgumentException("City cannot be reached: " + target));
-            network.add(target);
+            cities.addAll(areas.get(area));
         }
-        return total;
+        return cities;
     }
 
-    private City requireCity(final String id) {
-        final City city = cities.get(id);
-        if (city == null) {
-            throw new IllegalArgumentException("Unknown city: " + id);
-        }
-        return city;
+    /**
+     * Keeps master edges whose endpoints are both in the given city set.
+     *
+     * @param cities
+     *            cities present in the zone
+     *
+     * @return restricted edge list
+     */
+    private List<ConnectionsImpl.Edge> edgesWithin(final Set<String> cities) {
+        return edges.stream().filter(edge -> cities.contains(edge.cityA()) && cities.contains(edge.cityB())).toList();
     }
 
-    // maps
-    public static MapGraph germany() {
-        return new Builder("northwest", "northeast", "west", "east", "southwest", "southeast")
-                .city("flensburg", "Flensburg", "northwest").city("kiel", "Kiel", "northwest")
-                .city("hamburg", "Hamburg", "northwest").city("bremen", "Bremen", "northwest")
-                .city("hannover", "Hannover", "northwest").city("dortmund", "Dortmund", "west")
-                .city("duisburg", "Duisburg", "west").city("essen", "Essen", "west")
-                .city("duesseldorf", "D\u00fcsseldorf", "west").city("koeln", "K\u00f6ln", "southwest")
-                .city("aachen", "Aachen", "southwest").city("muenster", "M\u00fcnster", "west")
-                .city("osnabrueck", "Osnabr\u00fcck", "west").city("kassel", "Kassel", "west")
-                .city("frankfurt", "Frankfurt", "southwest").city("wiesbaden", "Wiesbaden", "southwest")
-                .city("trier", "Trier", "southwest").city("saarbruecken", "Saarbr\u00fccken", "southwest")
-                .city("mannheim", "Mannheim", "southwest").city("stuttgart", "Stuttgart", "southeast")
-                .city("freiburg", "Freiburg", "southeast").city("konstanz", "Konstanz", "southeast")
-                .city("augsburg", "Augsburg", "southeast").city("muenchen", "M\u00fcnchen", "southeast")
-                .city("regensburg", "Regensburg", "southeast").city("nuernberg", "N\u00fcrnberg", "east")
-                .city("wuerzburg", "W\u00fcrzburg", "east").city("erfurt", "Erfurt", "east")
-                .city("halle", "Halle", "east").city("leipzig", "Leipzig", "east").city("dresden", "Dresden", "east")
-                .city("magdeburg", "Magdeburg", "northeast").city("berlin", "Berlin", "northeast")
-                .city("schwerin", "Schwerin", "northeast").city("rostock", "Rostock", "northeast")
-                .city("wilhelmshaven", "Wilhelmshaven", "northwest").city("cuxhaven", "Cuxhaven", "northwest")
-                .city("luebeck", "L\u00fcbeck", "northeast").city("torgelow", "Torgelow", "northeast")
-                .city("frankfurt_oder", "Frankfurt (Oder)", "northeast").city("fulda", "Fulda", "east")
-                .city("passau", "Passau", "southeast").connect("flensburg", "kiel", 4).connect("kiel", "hamburg", 8)
-                .connect("hamburg", "schwerin", 8).connect("hamburg", "bremen", 11).connect("hamburg", "hannover", 17)
-                .connect("schwerin", "rostock", 6).connect("schwerin", "magdeburg", 16)
-                .connect("schwerin", "berlin", 18).connect("bremen", "hannover", 10).connect("bremen", "osnabrueck", 11)
-                .connect("hannover", "magdeburg", 15).connect("hannover", "kassel", 15)
-                .connect("osnabrueck", "muenster", 7).connect("muenster", "dortmund", 2).connect("dortmund", "essen", 4)
-                .connect("duisburg", "essen", 0).connect("essen", "duesseldorf", 2).connect("duesseldorf", "koeln", 4)
-                .connect("duesseldorf", "aachen", 9).connect("koeln", "aachen", 7).connect("koeln", "trier", 20)
-                .connect("aachen", "trier", 19).connect("trier", "saarbruecken", 11).connect("trier", "wiesbaden", 18)
-                .connect("saarbruecken", "mannheim", 11).connect("saarbruecken", "stuttgart", 17)
-                .connect("frankfurt", "wiesbaden", 0).connect("frankfurt", "kassel", 13)
-                .connect("frankfurt", "wuerzburg", 13).connect("wiesbaden", "mannheim", 11)
-                .connect("mannheim", "stuttgart", 6).connect("stuttgart", "freiburg", 16)
-                .connect("stuttgart", "augsburg", 15).connect("freiburg", "konstanz", 14)
-                .connect("konstanz", "augsburg", 17).connect("augsburg", "muenchen", 6)
-                .connect("augsburg", "nuernberg", 18).connect("muenchen", "regensburg", 10)
-                .connect("regensburg", "nuernberg", 12).connect("nuernberg", "wuerzburg", 8)
-                .connect("kassel", "erfurt", 15).connect("erfurt", "halle", 6).connect("halle", "magdeburg", 11)
-                .connect("halle", "leipzig", 0).connect("leipzig", "dresden", 13).connect("magdeburg", "berlin", 10)
-                .connect("wilhelmshaven", "bremen", 11).connect("cuxhaven", "hamburg", 11)
-                .connect("luebeck", "hamburg", 6).connect("luebeck", "schwerin", 6).connect("luebeck", "kiel", 4)
-                .connect("torgelow", "rostock", 19).connect("torgelow", "schwerin", 19)
-                .connect("frankfurt_oder", "berlin", 6).connect("cuxhaven", "bremen", 8)
-                .connect("wilhelmshaven", "osnabrueck", 14).connect("muenster", "essen", 6)
-                .connect("dortmund", "koeln", 10).connect("osnabrueck", "hannover", 16)
-                .connect("osnabrueck", "kassel", 20).connect("dortmund", "kassel", 18)
-                .connect("dortmund", "frankfurt", 20).connect("koeln", "wiesbaden", 21)
-                .connect("wiesbaden", "saarbruecken", 10).connect("stuttgart", "konstanz", 16)
-                .connect("muenchen", "passau", 14).connect("passau", "regensburg", 12)
-                .connect("regensburg", "augsburg", 13).connect("augsburg", "wuerzburg", 19)
-                .connect("wuerzburg", "stuttgart", 12).connect("wuerzburg", "mannheim", 10)
-                .connect("nuernberg", "erfurt", 21).connect("wuerzburg", "fulda", 11).connect("fulda", "frankfurt", 8)
-                .connect("fulda", "kassel", 8).connect("fulda", "erfurt", 13).connect("erfurt", "hannover", 19)
-                .connect("hannover", "schwerin", 19).connect("erfurt", "dresden", 19)
-                .connect("dresden", "frankfurt_oder", 16).connect("frankfurt_oder", "leipzig", 21)
-                .connect("halle", "berlin", 17).connect("berlin", "torgelow", 15).build();
-    }
-
-    public static MapGraph usa() {
-        return new Builder("northwest", "west", "southwest", "central", "south", "east", "northeast")
-                .city("seattle", "Seattle", "northwest").city("vancouver", "Vancouver", "northwest")
-                .city("portland", "Portland", "west").city("regina", "Regina", "northwest")
-                .city("calgary", "Calgary", "northwest").city("edmonton", "Edmonton", "northwest")
-                .city("winnipeg", "Winnipeg", "northwest").city("minneapolis", "Minneapolis", "northwest")
-                .city("sanfrancisco", "San Francisco", "west").city("losangeles", "Los Angeles", "west")
-                .city("sandiego", "San Diego", "west").city("lasvegas", "Las Vegas", "west")
-                .city("saltlakecity", "Salt Lake City", "west").city("juarez", "Juarez", "southwest")
-                .city("chihuahua", "Chihuahua", "southwest").city("guadalajara", "Guadalajara", "southwest")
-                .city("albuquerque", "Albuquerque", "southwest").city("mexicocityn", "Mexico City (N)", "southwest")
-                .city("mexicocitys", "Mexico City (S)", "southwest").city("monterrey", "Monterrey", "southwest")
-                .city("denver", "Denver", "west").city("milwaukee", "Milwaukee", "central")
-                .city("memphis", "Memphis", "central").city("kansascity", "Kansas City", "central")
-                .city("oklahomacity", "Oklahoma City", "central").city("stlouis", "St. Louis", "central")
-                .city("houston", "Houston", "south").city("neworleans", "New Orleans", "south")
-                .city("sanantonio", "San Antonio", "south").city("dallas", "Dallas", "south")
-                .city("atlanta", "Atlanta", "south").city("jacksonville", "Jacksonville", "south")
-                .city("miami", "Miami", "south").city("chicago", "Chicago", "central")
-                .city("detroit", "Detroit", "east").city("toronto", "Toronto", "east")
-                .city("pittsburgh", "Pittsburgh", "east").city("nashville", "Nashville", "east")
-                .city("columbus", "Columbus", "east").city("indianapolis", "Indianapolis", "central")
-                .city("philadelphia", "Philadelphia", "northeast").city("charlotte", "Charlotte", "east")
-                .city("washington", "Washington", "east").city("newyorks", "New York (S)", "northeast")
-                .city("newyorkn", "New York (N)", "northeast").city("montreal", "Montreal", "northeast")
-                .city("boston", "Boston", "northeast").city("quebec", "Quebec", "northeast")
-                .city("ottawa", "Ottawa", "northeast").connect("seattle", "vancouver", 4)
-                .connect("seattle", "portland", 5).connect("vancouver", "regina", 28)
-                .connect("vancouver", "calgary", 16).connect("regina", "calgary", 14).connect("calgary", "edmonton", 5)
-                .connect("winnipeg", "minneapolis", 13).connect("portland", "sanfrancisco", 20)
-                .connect("regina", "saltlakecity", 29).connect("sanfrancisco", "losangeles", 12)
-                .connect("losangeles", "sandiego", 3).connect("losangeles", "lasvegas", 8)
-                .connect("lasvegas", "saltlakecity", 14).connect("saltlakecity", "denver", 14)
-                .connect("juarez", "chihuahua", 8).connect("juarez", "albuquerque", 9)
-                .connect("chihuahua", "guadalajara", 23).connect("guadalajara", "mexicocitys", 10)
-                .connect("mexicocityn", "monterrey", 17).connect("houston", "neworleans", 12)
-                .connect("denver", "albuquerque", 12).connect("denver", "kansascity", 19)
-                .connect("memphis", "kansascity", 14).connect("kansascity", "stlouis", 8)
-                .connect("kansascity", "oklahomacity", 10).connect("stlouis", "chicago", 9)
-                .connect("stlouis", "indianapolis", 9).connect("sanantonio", "dallas", 9)
-                .connect("atlanta", "jacksonville", 10).connect("jacksonville", "miami", 12)
-                .connect("chicago", "detroit", 7).connect("chicago", "indianapolis", 6).connect("detroit", "toronto", 8)
-                .connect("detroit", "columbus", 7).connect("toronto", "pittsburgh", 11)
-                .connect("pittsburgh", "columbus", 6).connect("pittsburgh", "philadelphia", 9)
-                .connect("columbus", "nashville", 15).connect("columbus", "indianapolis", 7)
-                .connect("nashville", "indianapolis", 9).connect("philadelphia", "washington", 5)
-                .connect("charlotte", "washington", 4).connect("philadelphia", "newyorks", 3)
-                .connect("newyorks", "newyorkn", 0).connect("newyorkn", "montreal", 12).connect("montreal", "boston", 9)
-                .connect("edmonton", "regina", 15).connect("portland", "saltlakecity", 22)
-                .connect("saltlakecity", "sanfrancisco", 22).connect("sanfrancisco", "lasvegas", 16)
-                .connect("lasvegas", "denver", 25).connect("sandiego", "juarez", 22)
-                .connect("losangeles", "albuquerque", 25).connect("denver", "winnipeg", 26)
-                .connect("oklahomacity", "denver", 17).connect("regina", "denver", 24)
-                .connect("mexicocityn", "mexicocitys", 0).connect("monterrey", "guadalajara", 16)
-                .connect("monterrey", "sanantonio", 10).connect("monterrey", "chihuahua", 14)
-                .connect("albuquerque", "lasvegas", 18).connect("denver", "minneapolis", 23)
-                .connect("minneapolis", "milwaukee", 10).connect("minneapolis", "kansascity", 14)
-                .connect("oklahomacity", "albuquerque", 18).connect("chihuahua", "sanantonio", 16)
-                .connect("toronto", "ottawa", 8).connect("juarez", "dallas", 19).connect("dallas", "oklahomacity", 7)
-                .connect("dallas", "houston", 8).connect("sanantonio", "houston", 6).connect("juarez", "sanantonio", 18)
-                .connect("jacksonville", "neworleans", 20).connect("neworleans", "dallas", 16)
-                .connect("dallas", "memphis", 15).connect("memphis", "oklahomacity", 15)
-                .connect("chicago", "milwaukee", 3).connect("chicago", "kansascity", 16)
-                .connect("nashville", "stlouis", 9).connect("memphis", "nashville", 7)
-                .connect("memphis", "neworleans", 14).connect("atlanta", "neworleans", 16)
-                .connect("jacksonville", "charlotte", 12).connect("atlanta", "charlotte", 8)
-                .connect("atlanta", "nashville", 8).connect("atlanta", "memphis", 12).connect("memphis", "stlouis", 9)
-                .connect("pittsburgh", "newyorkn", 11).connect("boston", "newyorks", 7).connect("quebec", "montreal", 5)
-                .connect("montreal", "ottawa", 3).connect("nashville", "washington", 22)
-                .connect("newyorkn", "toronto", 14).connect("ottawa", "newyorkn", 13)
-                .connect("charlotte", "nashville", 12).connect("washington", "pittsburgh", 7)
-                .connect("washington", "columbus", 12).connect("columbus", "chicago", 10)
-                .connect("regina", "winnipeg", 11).build();
-    }
-
-    // builder
-
-    /** Builds a graph from city and connection definitions. */
-    public static final class Builder {
-
-        private final List<String> regions;
-        private final Map<String, City> cities = new LinkedHashMap<>();
-        private final Map<String, Map<String, Integer>> adjacency = new HashMap<>();
-
-        public Builder(final String... regions) {
-            this.regions = List.of(regions);
-        }
-
-        public Builder city(final String id, final String name, final String region) {
-            if (!regions.contains(region)) {
-                throw new IllegalArgumentException("Unknown region: " + region);
-            }
-            if (cities.putIfAbsent(id, new City(id, name, region)) != null) {
-                throw new IllegalArgumentException("Duplicate city: " + id);
-            }
-            adjacency.put(id, new LinkedHashMap<>());
-            return this;
-        }
-
-        /**
-         * Adds an undirected connection; repeating the same connection with the same cost is ignored.
-         *
-         * @param a
-         *            id of the first city
-         * @param b
-         *            id of the second city
-         * @param cost
-         *            non-negative cost of the connection
-         *
-         * @return this builder
-         */
-        public Builder connect(final String a, final String b, final int cost) {
-            if (!cities.containsKey(a) || !cities.containsKey(b) || a.equals(b)) {
-                throw new IllegalArgumentException("Bad connection: " + a + " - " + b);
-            }
-            if (cost < 0) {
-                throw new IllegalArgumentException("Negative cost: " + a + " - " + b);
-            }
-            final Integer existing = adjacency.get(a).get(b);
-            if (existing != null && existing != cost) {
-                throw new IllegalArgumentException("Conflicting costs for " + a + " - " + b);
-            }
-            adjacency.get(a).put(b, cost);
-            adjacency.get(b).put(a, cost);
-            return this;
-        }
-
-        public MapGraph build() {
-            final Map<String, Map<String, Integer>> copy = new HashMap<>();
-            adjacency.forEach((id, edges) -> copy.put(id, Collections.unmodifiableMap(new LinkedHashMap<>(edges))));
-            return new MapGraph(regions, new LinkedHashMap<>(cities), copy);
-        }
+    /**
+     * Shorthand for a master edge in the hardcoded map definitions.
+     *
+     * @param a
+     *            first city id
+     * @param b
+     *            second city id
+     * @param cost
+     *            non-negative building cost
+     *
+     * @return one undirected edge
+     */
+    private static ConnectionsImpl.Edge edge(final String a, final String b, final int cost) {
+        return new ConnectionsImpl.Edge(a, b, cost);
     }
 }

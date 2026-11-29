@@ -44,6 +44,31 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
     }
 
     /**
+     * Production factory for a player board.
+     * <p>
+     * The money, plant list and resource inventory are private details of this facade. Setup only supplies shared
+     * state; the tests can still inject those details through the constructor above.
+     * </p>
+     *
+     * @param market
+     *            shared resource market
+     * @param pool
+     *            shared resource pool
+     * @param startingMoney
+     *            the player's initial Elektro
+     *
+     * @return a board ready for play
+     */
+    public static PlayerBoardFacadeImpl create(final ResourceMarket market, final ResourcePool pool,
+            final int startingMoney) {
+        final PlayerMoney money = new PlayerMoneyImpl(startingMoney);
+        final PlayerPowerPlants plants = new PlayerPowerPlantsImpl(new StoreResourcesImpl(), new UsePowerPlantsImpl(),
+                new MaximumNumberOfUsablePowerPlantsImpl());
+        final PlayerResources resources = new PlayerResourcesImpl(market, money, plants, pool);
+        return new PlayerBoardFacadeImpl(money, plants, resources);
+    }
+
+    /**
      * Returns the best (highest) number of a power plant owned by the player
      *
      * @return the highest power plant number owned by the player

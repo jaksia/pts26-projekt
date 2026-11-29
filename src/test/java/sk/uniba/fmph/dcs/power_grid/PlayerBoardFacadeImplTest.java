@@ -189,11 +189,6 @@ public class PlayerBoardFacadeImplTest {
         }
 
         @Override
-        public PlayerColor color() {
-            return PlayerColor.RED;
-        }
-
-        @Override
         public int currentMoney() {
             return amount;
         }

@@ -14,25 +14,23 @@ import org.junit.Test;
 public class PlayerMoneyImplTest {
 
     @Test
-    public void startsAtConfiguredBalanceAndExposesColor() {
-        PlayerMoneyImpl money = new PlayerMoneyImpl(PlayerColor.RED, 50);
+    public void startsAtConfiguredBalance() {
+        PlayerMoneyImpl money = new PlayerMoneyImpl(50);
 
-        assertEquals(PlayerColor.RED, money.color());
         assertEquals(50, money.currentMoney());
         assertEquals(50, PlayerMoneyImpl.STARTING_MONEY);
     }
 
     @Test
     public void defaultConstructorStartsAtFifty() {
-        PlayerMoneyImpl money = new PlayerMoneyImpl(PlayerColor.PURPLE);
+        PlayerMoneyImpl money = new PlayerMoneyImpl();
 
         assertEquals(50, money.currentMoney());
     }
 
     @Test
-    public void constructorRejectsNullColorAndNegativeStartingMoney() {
-        assertThrows(IllegalArgumentException.class, () -> new PlayerMoneyImpl(null));
-        assertThrows(IllegalArgumentException.class, () -> new PlayerMoneyImpl(PlayerColor.RED, -1));
+    public void constructorRejectsNegativeStartingMoney() {
+        assertThrows(IllegalArgumentException.class, () -> new PlayerMoneyImpl(-1));
     }
 
     @Test
@@ -41,7 +39,7 @@ public class PlayerMoneyImplTest {
                 145, 148, 150);
 
         for (int towns = 0; towns <= 20; towns++) {
-            PlayerMoneyImpl money = new PlayerMoneyImpl(PlayerColor.BLUE, 0);
+            PlayerMoneyImpl money = new PlayerMoneyImpl(0);
             money.receiveMoney(towns);
             assertEquals("towns=" + towns, expected.get(towns).intValue(), money.currentMoney());
         }
@@ -49,7 +47,7 @@ public class PlayerMoneyImplTest {
 
     @Test
     public void receiveMoneyAddsToTheCurrentBalance() {
-        PlayerMoneyImpl money = new PlayerMoneyImpl(PlayerColor.RED, 5);
+        PlayerMoneyImpl money = new PlayerMoneyImpl(5);
 
         money.receiveMoney(0);
 
@@ -58,7 +56,7 @@ public class PlayerMoneyImplTest {
 
     @Test
     public void checksAndSpendsExactAmounts() {
-        PlayerMoneyImpl money = new PlayerMoneyImpl(PlayerColor.GREEN, 50);
+        PlayerMoneyImpl money = new PlayerMoneyImpl(50);
 
         assertTrue(money.hasEnoughMoney(50));
         assertFalse(money.hasEnoughMoney(51));
@@ -71,7 +69,7 @@ public class PlayerMoneyImplTest {
 
     @Test
     public void rejectedSpendLeavesBalanceUnchanged() {
-        PlayerMoneyImpl money = new PlayerMoneyImpl(PlayerColor.GREEN, 20);
+        PlayerMoneyImpl money = new PlayerMoneyImpl(20);
 
         assertThrows(IllegalArgumentException.class, () -> money.spendMoney(21));
         assertEquals(20, money.currentMoney());
@@ -82,7 +80,7 @@ public class PlayerMoneyImplTest {
 
     @Test
     public void receiveMoneyClampsAboveTheRulebookTable() {
-        PlayerMoneyImpl money = new PlayerMoneyImpl(PlayerColor.BLACK, 50);
+        PlayerMoneyImpl money = new PlayerMoneyImpl(50);
 
         money.receiveMoney(21);
 
@@ -93,7 +91,7 @@ public class PlayerMoneyImplTest {
 
     @Test
     public void serializesOnlyTheCurrentBalanceAsJson() {
-        PlayerMoneyImpl money = new PlayerMoneyImpl(PlayerColor.YELLOW, 73);
+        PlayerMoneyImpl money = new PlayerMoneyImpl(73);
 
         JSONObject state = new JSONObject(money.toString());
 

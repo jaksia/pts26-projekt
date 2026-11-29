@@ -37,11 +37,6 @@ public class PlayerResourcesImplTest {
         }
 
         @Override
-        public PlayerColor color() {
-            return PlayerColor.RED;
-        }
-
-        @Override
         public int currentMoney() {
             return balance;
         }

@@ -12,27 +12,18 @@ public final class PlayerMoneyImpl implements PlayerMoney {
     private static final List<Integer> PAYMENTS = List.of(10, 22, 33, 44, 54, 64, 73, 82, 90, 98, 105, 112, 118, 124,
             129, 134, 138, 142, 145, 148, 150);
 
-    private final PlayerColor color;
     private int currentMoney;
 
-    public PlayerMoneyImpl(final PlayerColor color) {
-        this(color, STARTING_MONEY);
+    /** Creates a wallet with the standard starting balance. */
+    public PlayerMoneyImpl() {
+        this(STARTING_MONEY);
     }
 
-    public PlayerMoneyImpl(final PlayerColor color, final int startingMoney) {
-        if (color == null) {
-            throw new IllegalArgumentException("color must not be null");
-        }
+    public PlayerMoneyImpl(final int startingMoney) {
         if (startingMoney < 0) {
             throw new IllegalArgumentException("startingMoney must not be negative");
         }
-        this.color = color;
         this.currentMoney = startingMoney;
-    }
-
-    @Override
-    public PlayerColor color() {
-        return color;
     }
 
     @Override

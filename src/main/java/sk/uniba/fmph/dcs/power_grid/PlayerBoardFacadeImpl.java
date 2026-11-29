@@ -59,7 +59,7 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
      * @return the available amount of money
      */
     @Override
-    public int outstandingMoney() {
+    public int currentMoney() {
         return money.currentMoney();
     }
 

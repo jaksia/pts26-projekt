@@ -6,13 +6,6 @@ package sk.uniba.fmph.dcs.power_grid;
 public interface PlayerMoney {
 
     /**
-     * Returns the colour identifying the owner of this wallet.
-     *
-     * @return the owner's colour
-     */
-    PlayerColor color();
-
-    /**
      * Returns the player's current balance.
      *
      * @return the available amount of money

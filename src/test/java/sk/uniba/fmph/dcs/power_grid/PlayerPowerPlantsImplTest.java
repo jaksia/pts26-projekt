@@ -67,30 +67,50 @@ public class PlayerPowerPlantsImplTest {
         coal = plant(3, List.of(Resource.COAL), 1, 2);
         oil = plant(4, List.of(Resource.OIL), 1, 3);
         unowned = plant(5, List.of(Resource.COAL), 1, 4);
-        catalog = Map.of(COAL_NUMBER, coal, OIL_NUMBER, oil, UNOWNED_NUMBER, unowned);
         player = new PlayerPowerPlantsImpl(new StoreResourcesImpl(), new UsePowerPlantsImpl(),
                 new MaximumNumberOfUsablePowerPlantsImpl());
     }
 
     /** The highest owned plant number is returned. */
     @Test
-    public void bestPowerPlantIsTheHighestNumber() {
-        assertThrows(IllegalStateException.class, () -> player.bestPowerPlant());
+    public void bestPowerPlantNumberIsTheHighestNumber() {
+        assertThrows(IllegalStateException.class, () -> player.bestPowerPlantNumber());
         player.receivePowerPlant(coal);
-        assertEquals(COAL_NUMBER, player.bestPowerPlant());
+        assertEquals(COAL_NUMBER, player.bestPowerPlantNumber());
         player.receivePowerPlant(oil);
-        assertEquals(OIL_NUMBER, player.bestPowerPlant());
+        assertEquals(OIL_NUMBER, player.bestPowerPlantNumber());
     }
 
-    /** Reaching the limit leaves the existing plants untouched. */
+    /** An over-limit plant is still received, and the caller is told to remove a different plant after the action. */
     @Test
-    public void receivePowerPlantRespectsLimitWithoutChangingState() {
+    public void receivePowerPlantAcceptsOverLimitPlantAndSignalsRemoval() {
         PlayerPowerPlantsImpl limited = new PlayerPowerPlantsImpl(new StoreResourcesImpl(), new UsePowerPlantsImpl(),
                 new MaximumNumberOfUsablePowerPlantsImpl(), 2);
         assertTrue(limited.receivePowerPlant(coal));
         assertTrue(limited.receivePowerPlant(oil));
         assertFalse(limited.receivePowerPlant(unowned));
-        assertEquals(OIL_NUMBER, limited.bestPowerPlant());
+
+        assertEquals(List.of(COAL_NUMBER, OIL_NUMBER, UNOWNED_NUMBER), limited.ownedPowerPlantNumbers());
+        assertEquals(UNOWNED_NUMBER, limited.bestPowerPlantNumber());
+        assertTrue(limited.isAbovePowerPlantLimit());
+        assertTrue(limited.removePowerPlant(COAL_NUMBER, Map.of()).isEmpty());
+        assertFalse(limited.isAbovePowerPlantLimit());
+    }
+
+    /** The most recently received plant cannot be the one removed to satisfy the limit. */
+    @Test
+    public void removePowerPlantRejectsTheMostRecentlyReceivedPlant() {
+        player.receivePowerPlant(coal);
+        player.receivePowerPlant(oil);
+        List<PowerPlantNumber> before = player.ownedPowerPlantNumbers();
+
+        assertTrue(player.removePowerPlant(OIL_NUMBER, counts(Resource.OIL)).isPresent());
+        assertEquals(before, player.ownedPowerPlantNumbers());
+
+        player.receivePowerPlant(unowned);
+        assertTrue(player.removePowerPlant(OIL_NUMBER, counts(Resource.COAL)).isEmpty());
+        assertEquals(List.of(COAL_NUMBER, UNOWNED_NUMBER), player.ownedPowerPlantNumbers());
+        assertFalse(player.isAbovePowerPlantLimit());
     }
 
     /** Removing a plant succeeds when the survivors fit the remaining capacity. */
@@ -100,7 +120,7 @@ public class PlayerPowerPlantsImplTest {
         player.receivePowerPlant(oil);
 
         assertEquals(Optional.empty(), player.removePowerPlant(COAL_NUMBER, counts(Resource.OIL)));
-        assertEquals(OIL_NUMBER, player.bestPowerPlant());
+        assertEquals(OIL_NUMBER, player.bestPowerPlantNumber());
     }
 
     /** Failed removals do not change the player's plants. */
@@ -111,9 +131,9 @@ public class PlayerPowerPlantsImplTest {
 
         assertTrue(player.removePowerPlant(COAL_NUMBER, counts(Resource.OIL)).isEmpty());
         assertTrue(player.removePowerPlant(OIL_NUMBER, counts(Resource.OIL)).isPresent());
-        assertEquals(OIL_NUMBER, player.bestPowerPlant());
+        assertEquals(OIL_NUMBER, player.bestPowerPlantNumber());
         assertTrue(player.removePowerPlant(COAL_NUMBER, Map.of()).isPresent());
-        assertEquals(OIL_NUMBER, player.bestPowerPlant());
+        assertEquals(OIL_NUMBER, player.bestPowerPlantNumber());
     }
 
     /** Storage validation is delegated to the helper. */
@@ -144,7 +164,7 @@ public class PlayerPowerPlantsImplTest {
                 counts(Resource.OIL, Resource.COAL));
         assertTrue(result instanceof Variant.Success);
         assertEquals(Integer.valueOf(5), (Integer) ((Variant.Success<?, ?>) result).value());
-        assertEquals(OIL_NUMBER, player.bestPowerPlant());
+        assertEquals(OIL_NUMBER, player.bestPowerPlantNumber());
     }
 
     /** Unknown, unowned, and repeated plant numbers are rejected. */
@@ -156,6 +176,6 @@ public class PlayerPowerPlantsImplTest {
         assertTrue(player.usePowerPlants(List.of(UNOWNED_NUMBER), Map.of()) instanceof Variant.Failure);
         assertTrue(player.usePowerPlants(List.of(COAL_NUMBER, COAL_NUMBER),
                 counts(Resource.COAL, Resource.COAL)) instanceof Variant.Failure);
-        assertEquals(OIL_NUMBER, player.bestPowerPlant());
+        assertEquals(OIL_NUMBER, player.bestPowerPlantNumber());
     }
 }

@@ -4,7 +4,6 @@ import sk.uniba.fmph.dcs.power_grid.PlayerBoardFacade;
 import sk.uniba.fmph.dcs.power_grid.PlayerColor;
 import sk.uniba.fmph.dcs.power_grid.RequestError;
 import sk.uniba.fmph.dcs.power_grid.Resource;
-import sk.uniba.fmph.dcs.power_grid.ResourceMarket;
 import sk.uniba.fmph.dcs.power_grid.Variant;
 
 import java.util.ArrayList;
@@ -15,24 +14,30 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+/**
+ * Buying phase that delegates the whole purchase transaction to each player's board.
+ */
 public final class BuyingResourcesImpl implements BuyingResources {
     private final Map<PlayerColor, PlayerBoardFacade> boards;
-    private final ResourceMarket market;
 
     private List<PlayerColor> turnOrder = List.of();
     private int currentIndex;
     private boolean active;
 
-    public BuyingResourcesImpl(final Map<PlayerColor, PlayerBoardFacade> boards, final ResourceMarket market) {
+    /**
+     * Creates a buying phase over the supplied player boards.
+     *
+     * @param boards
+     *            boards indexed by player colour
+     */
+    public BuyingResourcesImpl(final Map<PlayerColor, PlayerBoardFacade> boards) {
         Objects.requireNonNull(boards, "boards must not be null");
-        Objects.requireNonNull(market, "market must not be null");
 
         this.boards = new EnumMap<>(PlayerColor.class);
         for (Map.Entry<PlayerColor, PlayerBoardFacade> entry : boards.entrySet()) {
             this.boards.put(entry.getKey(),
                     Objects.requireNonNull(entry.getValue(), "boards must not contain null values"));
         }
-        this.market = market;
     }
 
     @Override
@@ -50,12 +55,11 @@ public final class BuyingResourcesImpl implements BuyingResources {
     }
 
     @Override
-    public Variant<PhaseStatus, RequestError> buyResources(final PlayerColor player,
-            final List<Resource> removedResources) {
+    public Variant<PhaseStatus, RequestError> buyResources(final PlayerColor player, final List<Resource> resources) {
         Objects.requireNonNull(player, "player must not be null");
-        Objects.requireNonNull(removedResources, "removedResources must not be null");
-        if (removedResources.stream().anyMatch(Objects::isNull)) {
-            throw new IllegalArgumentException("removedResources must not contain null values");
+        Objects.requireNonNull(resources, "resources must not be null");
+        if (resources.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("resources must not contain null values");
         }
 
         if (!active) {
@@ -71,24 +75,10 @@ public final class BuyingResourcesImpl implements BuyingResources {
             return error("no board found for player " + player);
         }
 
-        if (!removedResources.isEmpty()) {
-            final Integer price = market.getPrice(removedResources);
-            if (price == null) {
-                return error(player + " requested " + removedResources + " but they are not available in the market");
-            }
-            if (!board.hasEnoughMoney(price)) {
-                return error(player + " has " + board.outstandingMoney() + " Elektro but needs " + price + " for "
-                        + removedResources);
-            }
-
-            final Optional<RequestError> storageError = board.buyResources(removedResources);
-            if (storageError.isPresent()) {
-                return error(
-                        player + " cannot store " + removedResources + " (" + storageError.get().description() + ")");
-            }
-
-            market.takeResources(removedResources);
-            board.spendMoney(price);
+        // The board owns pricing, payment, market stock, capacity and inventory updates.
+        final Optional<RequestError> purchaseError = board.buyResources(resources);
+        if (purchaseError.isPresent()) {
+            return error(player + " cannot buy " + resources + " (" + purchaseError.get().description() + ")");
         }
 
         currentIndex++;
@@ -99,10 +89,23 @@ public final class BuyingResourcesImpl implements BuyingResources {
         return Variant.success(PhaseStatus.PHASE_CONTINUES);
     }
 
+    /**
+     * Returns the player whose turn it is, or {@code null} when the phase is over.
+     *
+     * @return the current player, or {@code null}
+     */
     private PlayerColor currentPlayer() {
         return currentIndex < turnOrder.size() ? turnOrder.get(currentIndex) : null;
     }
 
+    /**
+     * Builds a phase-level error for a rejected purchase.
+     *
+     * @param description
+     *            the reason for rejection
+     *
+     * @return a failed variant describing the error
+     */
     private static Variant<PhaseStatus, RequestError> error(final String description) {
         return Variant.failure(new RequestError("Cannot buy resources: " + description));
     }

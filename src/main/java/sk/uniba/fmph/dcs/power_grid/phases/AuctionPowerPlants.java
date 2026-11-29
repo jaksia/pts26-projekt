@@ -10,6 +10,14 @@ import java.util.List;
 
 /**
  * Phase in which players auction power plants.
+ * <p>
+ * A winning bid always adds the plant to the acting player's board. After every completed atomic bidding action,
+ * including one that returns {@link PhaseStatus#PHASE_ENDS}, the controller checks that player's
+ * {@code isAbovePowerPlantLimit()} flag. If it is set, the controller must require
+ * {@link #removePowerPlant(PlayerColor, PowerPlantNumber, List)} from that player before accepting another auction
+ * action or advancing to the next phase. The removal itself does not advance the auction, and the plant just won cannot
+ * be the one removed.
+ * </p>
  */
 public interface AuctionPowerPlants {
 

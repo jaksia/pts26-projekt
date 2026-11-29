@@ -7,6 +7,7 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
@@ -137,21 +138,21 @@ public class ResourceMarketTest {
         market.refill();
         List<Resource> desired = times(Resource.GARBAGE, 7);
         desired.add(Resource.URANIUM);
-        assertEquals(Integer.valueOf(1 * 5 + 3 * 6 + 3 * 7 + 16), market.getPrice(desired));
+        assertEquals(Optional.of(1 * 5 + 3 * 6 + 3 * 7 + 16), market.getPrice(desired));
     }
 
     @Test
     public void testPriceCalculationWithStorage() {
         market.refill();
         market.refill();
-        assertEquals(Integer.valueOf(14 + 16 + 2 * 16), market.getPrice(times(Resource.URANIUM, 4)));
+        assertEquals(Optional.of(14 + 16 + 2 * 16), market.getPrice(times(Resource.URANIUM, 4)));
     }
 
     @Test
     public void testPriceCalculationNotEnoughResources() {
         market.refill();
         market.refill();
-        assertNull(market.getPrice(times(Resource.COAL, 2)));
+        assertEquals(Optional.empty(), market.getPrice(times(Resource.COAL, 2)));
     }
 
     @Test

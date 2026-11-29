@@ -25,7 +25,6 @@ public final class BureaucracyImpl implements Bureaucracy {
     private List<PlayerColor> turnOrder = List.of();
     private int currentIndex;
     private boolean active;
-    private boolean finalRound;
 
     public BureaucracyImpl(final Map<PlayerColor, PlayerBoardFacade> boards, final ResourceMarket market,
             final PowerPlantMarket powerPlantMarket, final CheckAndBumpStep checkAndBumpStep) {
@@ -46,28 +45,16 @@ public final class BureaucracyImpl implements Bureaucracy {
 
     @Override
     public void startPhase(final List<PlayerColor> playerOrder) {
-        startPhaseInternal(playerOrder, false);
-    }
-
-    @Override
-    public void startFinalPhase(final List<PlayerColor> playerOrder) {
-        startPhaseInternal(playerOrder, true);
-    }
-
-    private void startPhaseInternal(final List<PlayerColor> playerOrder, final boolean isFinalRound) {
         Objects.requireNonNull(playerOrder, "playerOrder must not be null");
         if (playerOrder.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("playerOrder must not contain null values");
         }
 
-        if (!isFinalRound) {
-            checkAndBumpStep.checkAndBumpToStep2();
-        }
+        checkAndBumpStep.checkAndBumpToStep2();
 
         this.turnOrder = List.copyOf(playerOrder);
         this.currentIndex = 0;
         this.active = !this.turnOrder.isEmpty();
-        this.finalRound = isFinalRound;
     }
 
     @Override
@@ -97,9 +84,7 @@ public final class BureaucracyImpl implements Bureaucracy {
             return error("no board found for player " + player);
         }
 
-        final Optional<RequestError> useError = finalRound
-                ? board.usePowerPlantsForFinalScoring(player, ppns, resourcesToBurn)
-                : board.usePowerPlants(player, ppns, resourcesToBurn);
+        final Optional<RequestError> useError = board.usePowerPlants(player, ppns, resourcesToBurn);
         if (useError.isPresent()) {
             return error(player + " cannot use power plants " + ppns + " with " + resourcesToBurn + " ("
                     + useError.get().description() + ")");
@@ -110,10 +95,9 @@ public final class BureaucracyImpl implements Bureaucracy {
             return Variant.success(PhaseStatus.PHASE_CONTINUES);
         }
 
-        if (!finalRound) {
-            market.refill();
-            powerPlantMarket.prepareNextTurn();
-        }
+        market.refill();
+        powerPlantMarket.prepareNextTurn();
+
         active = false;
         return Variant.success(PhaseStatus.PHASE_ENDS);
     }

@@ -1,7 +1,6 @@
 package sk.uniba.fmph.dcs.power_grid;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -53,6 +52,11 @@ public class PlayerResourcesImplTest {
                 throw new AssertionError("Spent more money than the fake wallet holds");
             }
             balance -= amount;
+        }
+
+        @Override
+        public int getMoney() {
+            return balance;
         }
     }
 
@@ -199,15 +203,29 @@ public class PlayerResourcesImplTest {
         assertTrue(pool.returnedTokens.isEmpty());
     }
 
+    /** Exposed resource counts are an unmodifiable snapshot of the inventory. */
+    @Test
+    public void getResourcesReturnsUnmodifiableSnapshotOfCounts() {
+        assertTrue(player.buyResources(List.of(Resource.COAL, Resource.OIL)).isEmpty());
+
+        Map<Resource, Integer> snapshot = player.getResources();
+        assertEquals(Map.of(Resource.COAL, 1, Resource.OIL, 1), snapshot);
+        assertThrows(UnsupportedOperationException.class, snapshot::clear);
+
+        assertTrue(player.usePowerPlants(List.of(COAL_NUMBER), List.of(Resource.COAL)) instanceof Variant.Success);
+        assertEquals(Map.of(Resource.COAL, 1, Resource.OIL, 1), snapshot);
+        assertEquals(Map.of(Resource.OIL, 1), player.getResources());
+    }
+
     /** A successful purchase spends the quoted price, removes stock, and adds inventory. */
     @Test
     public void buyResourcesDeductsPriceAndStoresTokens() {
-        assertEquals(Integer.valueOf(7), market.getPrice(List.of(Resource.COAL)));
+        assertEquals(Optional.of(7), market.getPrice(List.of(Resource.COAL)));
 
         assertTrue(player.buyResources(List.of(Resource.COAL)).isEmpty());
         assertEquals(STARTING_MONEY - 7, money.balance);
         // One fewer coal moves the next token up from price 7 to price 8.
-        assertEquals(Integer.valueOf(8), market.getPrice(List.of(Resource.COAL)));
+        assertEquals(Optional.of(8), market.getPrice(List.of(Resource.COAL)));
         assertEquals(2, player.numberOfSuppliableCities());
         assertNoReturnedTokens();
     }
@@ -219,7 +237,7 @@ public class PlayerResourcesImplTest {
 
         assertTrue(result.isPresent());
         assertEquals(STARTING_MONEY, money.balance);
-        assertNull(market.getPrice(List.of(Resource.GARBAGE)));
+        assertEquals(Optional.empty(), market.getPrice(List.of(Resource.GARBAGE)));
         assertEquals(0, player.numberOfSuppliableCities());
         assertNoReturnedTokens();
     }
@@ -231,7 +249,7 @@ public class PlayerResourcesImplTest {
 
         assertTrue(player.buyResources(List.of(Resource.COAL)).isPresent());
         assertEquals(6, money.balance);
-        assertEquals(Integer.valueOf(7), market.getPrice(List.of(Resource.COAL)));
+        assertEquals(Optional.of(7), market.getPrice(List.of(Resource.COAL)));
         assertNoReturnedTokens();
     }
 
@@ -241,7 +259,7 @@ public class PlayerResourcesImplTest {
         assertTrue(player.buyResources(times(Resource.COAL, 3)).isPresent());
 
         assertEquals(STARTING_MONEY, money.balance);
-        assertEquals(Integer.valueOf(7), market.getPrice(List.of(Resource.COAL)));
+        assertEquals(Optional.of(7), market.getPrice(List.of(Resource.COAL)));
         assertEquals(0, player.numberOfSuppliableCities());
         assertNoReturnedTokens();
     }

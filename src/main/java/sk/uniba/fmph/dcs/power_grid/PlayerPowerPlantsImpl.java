@@ -20,6 +20,7 @@ public final class PlayerPowerPlantsImpl implements PlayerPowerPlants {
     private final MaximumNumberOfUsablePowerPlants maximumNumberOfUsablePowerPlants;
     private final int maxPowerPlants;
     private final List<PowerPlant> powerPlants = new ArrayList<>();
+    private PowerPlantNumber lastAddedPlantNumber;
 
     /**
      * Creates an instance using the standard power plant limit.
@@ -63,7 +64,7 @@ public final class PlayerPowerPlantsImpl implements PlayerPowerPlants {
     }
 
     @Override
-    public PowerPlantNumber bestPowerPlant() {
+    public PowerPlantNumber bestPowerPlantNumber() {
         if (powerPlants.isEmpty()) {
             throw new IllegalStateException("Player has no power plants.");
         }
@@ -72,16 +73,30 @@ public final class PlayerPowerPlantsImpl implements PlayerPowerPlants {
                 .number();
     }
 
+    /**
+     * Returns the owned plant numbers in insertion order; serialization sorts them when needed.
+     *
+     * @return an immutable list of owned power plant numbers
+     */
+    @Override
+    public List<PowerPlantNumber> ownedPowerPlantNumbers() {
+        return powerPlants.stream().map(PowerPlant::number).toList();
+    }
+
     @Override
     public boolean receivePowerPlant(final PowerPlant pp) {
         if (pp == null) {
             throw new IllegalArgumentException("Power plant may not be null");
         }
-        if (powerPlants.size() >= maxPowerPlants) {
-            return false; // keep the existing collection untouched
-        }
         powerPlants.add(pp);
-        return true;
+        lastAddedPlantNumber = pp.number();
+        // A false return tells the controller to resolve a removal before the auction continues.
+        return powerPlants.size() <= maxPowerPlants;
+    }
+
+    @Override
+    public boolean isAbovePowerPlantLimit() {
+        return powerPlants.size() > maxPowerPlants;
     }
 
     @Override
@@ -94,10 +109,13 @@ public final class PlayerPowerPlantsImpl implements PlayerPowerPlants {
         if (removed.isEmpty()) {
             return Optional.of(new RequestError("Power plant not owned: " + ppn));
         }
+        if (ppn.equals(lastAddedPlantNumber)) {
+            return Optional.of(new RequestError("Cannot remove the most recently received power plant: " + ppn));
+        }
         // Check storage on a copy first so a failure leaves the player unchanged.
         List<PowerPlant> remaining = new ArrayList<>(powerPlants);
         remaining.remove(removed.get());
-        if (!storeResources.canStoreResources(newResources, remaining)) {
+        if (!storeResources.canStoreResources(remaining, newResources)) {
             return Optional.of(new RequestError("Remaining power plants cannot hold remaining resources."));
         }
         powerPlants.remove(removed.get());
@@ -106,7 +124,7 @@ public final class PlayerPowerPlantsImpl implements PlayerPowerPlants {
 
     @Override
     public boolean canStoreResources(final Map<Resource, Integer> resources) {
-        return storeResources.canStoreResources(resources, List.copyOf(powerPlants));
+        return storeResources.canStoreResources(List.copyOf(powerPlants), resources);
     }
 
     @Override

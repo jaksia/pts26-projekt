@@ -50,21 +50,21 @@ public class StoreResourcesImplTest {
     @Test
     public void storesTwiceTheRequiredAmountOfAcceptedResource() {
         PowerPlant coal = plant(3, List.of(Resource.COAL), 2);
-        assertTrue(storeResources.canStoreResources(counts(Resource.COAL, Resource.COAL, Resource.COAL, Resource.COAL),
-                List.of(coal)));
-        assertFalse(storeResources.canStoreResources(
-                counts(Resource.COAL, Resource.COAL, Resource.COAL, Resource.COAL, Resource.COAL), List.of(coal)));
-        assertFalse(storeResources.canStoreResources(counts(Resource.OIL), List.of(coal)));
+        assertTrue(storeResources.canStoreResources(List.of(coal),
+                counts(Resource.COAL, Resource.COAL, Resource.COAL, Resource.COAL)));
+        assertFalse(storeResources.canStoreResources(List.of(coal),
+                counts(Resource.COAL, Resource.COAL, Resource.COAL, Resource.COAL, Resource.COAL)));
+        assertFalse(storeResources.canStoreResources(List.of(coal), counts(Resource.OIL)));
     }
 
     /** Coal and oil compete for the same hybrid capacity. */
     @Test
     public void hybridPlantSharesCapacityBetweenCoalAndOil() {
         PowerPlant hybrid = plant(7, List.of(Resource.COAL, Resource.OIL), 2);
-        assertTrue(storeResources.canStoreResources(counts(Resource.COAL, Resource.COAL, Resource.OIL, Resource.OIL),
-                List.of(hybrid)));
-        assertFalse(storeResources.canStoreResources(
-                counts(Resource.COAL, Resource.COAL, Resource.COAL, Resource.OIL, Resource.OIL), List.of(hybrid)));
+        assertTrue(storeResources.canStoreResources(List.of(hybrid),
+                counts(Resource.COAL, Resource.COAL, Resource.OIL, Resource.OIL)));
+        assertFalse(storeResources.canStoreResources(List.of(hybrid),
+                counts(Resource.COAL, Resource.COAL, Resource.COAL, Resource.OIL, Resource.OIL)));
     }
 
     /** Capacity adds up across plants accepting the same type. */
@@ -72,18 +72,17 @@ public class StoreResourcesImplTest {
     public void capacityIsSummedOverPlantsAcceptingTheResource() {
         PowerPlant coal1 = plant(3, List.of(Resource.COAL), 2);
         PowerPlant coal2 = plant(4, List.of(Resource.COAL), 1);
-        assertTrue(storeResources.canStoreResources(
-                counts(Resource.COAL, Resource.COAL, Resource.COAL, Resource.COAL, Resource.COAL, Resource.COAL),
-                List.of(coal1, coal2)));
-        assertFalse(storeResources.canStoreResources(counts(Resource.COAL, Resource.COAL, Resource.COAL, Resource.COAL,
-                Resource.COAL, Resource.COAL, Resource.COAL), List.of(coal1, coal2)));
+        assertTrue(storeResources.canStoreResources(List.of(coal1, coal2),
+                counts(Resource.COAL, Resource.COAL, Resource.COAL, Resource.COAL, Resource.COAL, Resource.COAL)));
+        assertFalse(storeResources.canStoreResources(List.of(coal1, coal2), counts(Resource.COAL, Resource.COAL,
+                Resource.COAL, Resource.COAL, Resource.COAL, Resource.COAL, Resource.COAL)));
     }
 
     /** Ecological plants have no storage space. */
     @Test
     public void ecologicalPlantStoresNothing() {
         PowerPlant ecological = plant(50, List.of(), 0);
-        assertTrue(storeResources.canStoreResources(Map.of(), List.of(ecological)));
-        assertFalse(storeResources.canStoreResources(counts(Resource.URANIUM), List.of(ecological)));
+        assertTrue(storeResources.canStoreResources(List.of(ecological), Map.of()));
+        assertFalse(storeResources.canStoreResources(List.of(ecological), counts(Resource.URANIUM)));
     }
 }

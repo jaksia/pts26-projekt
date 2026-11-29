@@ -2,6 +2,7 @@ package sk.uniba.fmph.dcs.power_grid;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -174,6 +175,34 @@ public class GameControllerImplTest {
         assertEquals(PLAYERS.size(), state.getJSONArray("players").length());
         assertEquals(0, state.getJSONArray("areas").length());
         assertEquals("auction", state.getString("phaseState"));
+    }
+
+    /**
+     * Area connectivity comes from the real map graphs rather than a synthetic 2x3 grid.
+     */
+    @Test
+    public void gameMapUsesMapGraphConnectivity() {
+        GameControllerImpl.GameMap germany = GameControllerImpl.GameMap.GERMANY;
+        assertTrue(germany.isConnected(Set.of(1, 2, 3)));
+        assertFalse(germany.isConnected(Set.of(1, 2, 5)));
+
+        GameControllerImpl.GameMap usa = GameControllerImpl.GameMap.USA;
+        assertTrue(usa.isConnected(Set.of(4, 6, 7)));
+        assertFalse(usa.isConnected(Set.of(1, 2, 5)));
+    }
+
+    /**
+     * The USA map has seven areas, and a disconnected zone is rejected.
+     */
+    @Test
+    public void usaGameAcceptsAreaSeven() {
+        GameControllerImpl controller = new GameControllerImpl(3, GameControllerImpl.GameMap.USA, Set.of(4, 6, 7));
+        JSONArray areas = new JSONObject(controller.getState()).getJSONArray("areas");
+        assertEquals(3, areas.length());
+        assertEquals(7, areas.getInt(2));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new GameControllerImpl(3, GameControllerImpl.GameMap.USA, Set.of(1, 2, 5)));
     }
 
     /**

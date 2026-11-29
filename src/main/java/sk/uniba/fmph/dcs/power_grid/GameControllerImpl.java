@@ -1,12 +1,9 @@
 package sk.uniba.fmph.dcs.power_grid;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Deque;
 import java.util.EnumMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -474,14 +471,14 @@ public final class GameControllerImpl implements GameController {
 
     // Nested classes
 
-    /** The two official maps and the topology of their six areas. */
+    /** The two official maps and their region graphs. */
     public enum GameMap {
-        GERMANY(adjacency()), USA(adjacency());
+        GERMANY(MapGraph.germany()), USA(MapGraph.usa());
 
-        private final Map<Integer, Set<Integer>> adjacentAreas;
+        private final MapGraph graph;
 
-        GameMap(final Map<Integer, Set<Integer>> adjacentAreas) {
-            this.adjacentAreas = adjacentAreas;
+        GameMap(final MapGraph graph) {
+            this.graph = graph;
         }
 
         /**
@@ -493,29 +490,16 @@ public final class GameControllerImpl implements GameController {
          * @return {@code true} when all selected areas are connected
          */
         public boolean isConnected(final Set<Integer> selected) {
-            if (selected.isEmpty()) {
-                return true;
-            }
-            final Deque<Integer> queue = new ArrayDeque<>();
-            final Set<Integer> visited = new HashSet<>();
-            final int start = selected.iterator().next();
-            queue.add(start);
-            visited.add(start);
-            while (!queue.isEmpty()) {
-                final int area = queue.remove();
-                for (int neighbour : adjacentAreas.getOrDefault(area, Set.of())) {
-                    if (selected.contains(neighbour) && visited.add(neighbour)) {
-                        queue.add(neighbour);
-                    }
-                }
-            }
-            return visited.size() == selected.size();
+            return graph.areasAreConnected(selected);
         }
 
-        private static Map<Integer, Set<Integer>> adjacency() {
-            // Both boards divide the map into a 2x3 grid of directly neighbouring areas.
-            return Map.of(1, Set.of(2, 4), 2, Set.of(1, 3, 5), 3, Set.of(2, 6), 4, Set.of(1, 5), 5, Set.of(2, 4, 6), 6,
-                    Set.of(3, 5));
+        /**
+         * Returns the number of numbered areas on this map.
+         *
+         * @return the number of regions in the map graph
+         */
+        public int regionCount() {
+            return graph.regions().size();
         }
     }
 
@@ -525,7 +509,6 @@ public final class GameControllerImpl implements GameController {
         static final int MIN_PLAYERS = 3; // Against the Trust (2 players) is not implemented.
         static final int MAX_PLAYERS = 6;
         static final int START_MONEY = 50;
-        static final int AREAS_ON_MAP = 6;
 
         private GameSetup() {
         }
@@ -630,8 +613,9 @@ public final class GameControllerImpl implements GameController {
                         + " areas, got " + areas.size() + ".");
             }
             for (final int area : areas) {
-                if (area < 1 || area > AREAS_ON_MAP) {
-                    throw new IllegalArgumentException("Area must be 1 to " + AREAS_ON_MAP + ", got " + area + ".");
+                if (area < 1 || area > map.regionCount()) {
+                    throw new IllegalArgumentException(
+                            "Area must be 1 to " + map.regionCount() + ", got " + area + ".");
                 }
             }
             if (!map.isConnected(areas)) {

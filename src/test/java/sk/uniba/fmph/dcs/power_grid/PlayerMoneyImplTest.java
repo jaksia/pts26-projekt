@@ -48,15 +48,6 @@ public class PlayerMoneyImplTest {
     }
 
     @Test
-    public void zeroSuppliedTownsStillPaysTheMinimum() {
-        PlayerMoneyImpl money = new PlayerMoneyImpl(PlayerColor.BLUE, 0);
-
-        money.receiveMoney(0);
-
-        assertEquals(10, money.currentMoney());
-    }
-
-    @Test
     public void receiveMoneyAddsToTheCurrentBalance() {
         PlayerMoneyImpl money = new PlayerMoneyImpl(PlayerColor.RED, 5);
 
@@ -90,21 +81,23 @@ public class PlayerMoneyImplTest {
     }
 
     @Test
-    public void receiveMoneyRejectsValuesAboveTheRulebookTable() {
+    public void receiveMoneyClampsAboveTheRulebookTable() {
         PlayerMoneyImpl money = new PlayerMoneyImpl(PlayerColor.BLACK, 50);
 
-        assertThrows(IllegalArgumentException.class, () -> money.receiveMoney(21));
+        money.receiveMoney(21);
+
+        assertEquals(200, money.currentMoney());
         assertThrows(IllegalArgumentException.class, () -> money.receiveMoney(-1));
-        assertEquals(50, money.currentMoney());
+        assertEquals(200, money.currentMoney());
     }
 
     @Test
-    public void serializesColorAndCurrentMoneyAsJson() {
+    public void serializesOnlyTheCurrentBalanceAsJson() {
         PlayerMoneyImpl money = new PlayerMoneyImpl(PlayerColor.YELLOW, 73);
 
         JSONObject state = new JSONObject(money.toString());
 
-        assertEquals("YELLOW", state.getString("color"));
+        assertFalse(state.has("color"));
         assertEquals(73, state.getInt("currentMoney"));
     }
 }

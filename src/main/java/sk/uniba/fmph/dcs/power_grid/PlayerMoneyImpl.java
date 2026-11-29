@@ -50,10 +50,12 @@ public final class PlayerMoneyImpl implements PlayerMoney {
 
     @Override
     public void receiveMoney(final int numberOfTowns) {
-        if (numberOfTowns < 0 || numberOfTowns >= PAYMENTS.size()) {
-            throw new IllegalArgumentException("numberOfTowns must be between 0 and 20");
+        if (numberOfTowns < 0) {
+            throw new IllegalArgumentException("numberOfTowns must not be negative");
         }
-        currentMoney += PAYMENTS.get(numberOfTowns);
+        // The payment table ends at 20 towns / 150 Elektro (rulebook p. 6). Normal play cannot exceed it (the
+        // game-end thresholds are 14-18 towns, p. 8), so clamp defensively instead of throwing from a public operation.
+        currentMoney += PAYMENTS.get(Math.min(numberOfTowns, PAYMENTS.size() - 1));
     }
 
     @Override
@@ -66,6 +68,6 @@ public final class PlayerMoneyImpl implements PlayerMoney {
 
     @Override
     public String toString() {
-        return "{\"color\":\"" + color.name() + "\",\"currentMoney\":" + currentMoney + "}";
+        return "{\"currentMoney\":" + currentMoney + "}";
     }
 }

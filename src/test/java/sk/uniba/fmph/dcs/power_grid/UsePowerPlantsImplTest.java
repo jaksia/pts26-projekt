@@ -12,6 +12,8 @@ import org.junit.Test;
 /** Tests for {@link UsePowerPlantsImpl}. */
 public class UsePowerPlantsImplTest {
 
+    private final UsePowerPlants usePowerPlants = new UsePowerPlantsImpl();
+
     /**
      * Creates a test power plant.
      *
@@ -26,7 +28,8 @@ public class UsePowerPlantsImplTest {
      *
      * @return the power plant
      */
-    private static PowerPlant plant(int number, List<Resource> accepted, int required, int cities) {
+    private static PowerPlant plant(final int number, final List<Resource> accepted, final int required,
+            final int cities) {
         return new PowerPlant(new PowerPlantNumber(number), accepted, required, cities);
     }
 
@@ -38,7 +41,7 @@ public class UsePowerPlantsImplTest {
      *
      * @return counts by resource type
      */
-    private static Map<Resource, Integer> counts(Resource... resources) {
+    private static Map<Resource, Integer> counts(final Resource... resources) {
         Map<Resource, Integer> counts = new EnumMap<>(Resource.class);
         for (Resource resource : resources) {
             counts.merge(resource, 1, Integer::sum);
@@ -54,12 +57,10 @@ public class UsePowerPlantsImplTest {
      *
      * @return the number of supplied cities
      */
-    private static int expectCities(Variant<Integer, RequestError> result) {
+    private static int expectCities(final Variant<Integer, RequestError> result) {
         assertTrue(result instanceof Variant.Success);
         return (Integer) ((Variant.Success<?, ?>) result).value();
     }
-
-    private final UsePowerPlants usePowerPlants = new UsePowerPlantsImpl();
 
     /** Exactly the required tokens are accepted. */
     @Test

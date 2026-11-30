@@ -9,18 +9,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import sk.uniba.fmph.dcs.power_grid.Resource;
-import sk.uniba.fmph.dcs.power_grid.InterfaceResourcePoolResourceMarket;
-
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 
 final class ResourcePoolFake implements InterfaceResourcePoolResourceMarket {
-    List<Resource> pool = new ArrayList<>();
-    Resource storageResource = Resource.URANIUM;
-    int storageCount = 1000;
+    private final List<Resource> pool = new ArrayList<>();
+    private final Resource storageResource = Resource.URANIUM;
+    private int storageCount = 1000;
+
+    void addToPool(final List<Resource> resources) {
+        pool.addAll(resources);
+    }
+
+    int getStorageCount() {
+        return storageCount;
+    }
 
     @Override
-    public boolean canTakeResourcesFromStorageSpace(List<Resource> resources) {
+    public boolean canTakeResourcesFromStorageSpace(final List<Resource> resources) {
         List<Resource> res = new ArrayList<>(resources);
         for (Resource r : res) {
             if (r != storageResource) {
@@ -31,7 +37,7 @@ final class ResourcePoolFake implements InterfaceResourcePoolResourceMarket {
     }
 
     @Override
-    public void getFromStorageSpace(List<Resource> resources) {
+    public void getFromStorageSpace(final List<Resource> resources) {
         List<Resource> res = new ArrayList<>(resources);
         for (Resource r : res) {
             assert r == storageResource;
@@ -41,7 +47,7 @@ final class ResourcePoolFake implements InterfaceResourcePoolResourceMarket {
     }
 
     @Override
-    public List<Resource> takeResources(List<Resource> resources) {
+    public List<Resource> takeResources(final List<Resource> resources) {
         List<Resource> toReturn = new ArrayList<>();
         List<Resource> toTake = new ArrayList<>(resources);
         for (Resource resource : toTake) {
@@ -74,15 +80,15 @@ public class ResourceMarketTest {
 
         List<Resource> resourcesToMarket = List.of(Resource.COAL, Resource.OIL, Resource.GARBAGE);
 
-        pool.pool.addAll(times(Resource.COAL, ResourceMarket.MAX_RESOURCES.get(Resource.COAL) - 1));
-        pool.pool.addAll(times(Resource.OIL, ResourceMarket.MAX_RESOURCES.get(Resource.OIL) - 1));
-        pool.pool.addAll(times(Resource.GARBAGE, ResourceMarket.MAX_RESOURCES.get(Resource.GARBAGE) - 1));
-        pool.pool.addAll(times(Resource.URANIUM, ResourceMarket.MAX_RESOURCES.get(Resource.URANIUM)));
+        pool.addToPool(times(Resource.COAL, ResourceMarket.MAX_RESOURCES.get(Resource.COAL) - 1));
+        pool.addToPool(times(Resource.OIL, ResourceMarket.MAX_RESOURCES.get(Resource.OIL) - 1));
+        pool.addToPool(times(Resource.GARBAGE, ResourceMarket.MAX_RESOURCES.get(Resource.GARBAGE) - 1));
+        pool.addToPool(times(Resource.URANIUM, ResourceMarket.MAX_RESOURCES.get(Resource.URANIUM)));
 
         market = new ResourceMarket(pool, resourcesToMarket, refillingPattern);
     }
 
-    private static List<Resource> times(Resource resource, int count) {
+    private static List<Resource> times(final Resource resource, final int count) {
         List<Resource> list = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             list.add(resource);
@@ -90,7 +96,8 @@ public class ResourceMarketTest {
         return list;
     }
 
-    private void checkStateString(int expectedCoal, int expectedOil, int expectedGarbage, int expectedUranium) {
+    private void checkStateString(final int expectedCoal, final int expectedOil, final int expectedGarbage,
+            final int expectedUranium) {
         JSONObject state = new JSONObject(market.toString());
         assertEquals(expectedCoal, state.getInt("coal"));
         assertEquals(expectedOil, state.getInt("oil"));
@@ -152,7 +159,7 @@ public class ResourceMarketTest {
         market.refill();
         market.takeResources(List.of(Resource.COAL, Resource.GARBAGE, Resource.GARBAGE, Resource.URANIUM));
         checkStateString(0, 3, 8, 0);
-        assertEquals(1000, pool.storageCount);
+        assertEquals(1000, pool.getStorageCount());
     }
 
     @Test
@@ -160,7 +167,7 @@ public class ResourceMarketTest {
         market.refill();
         market.takeResources(List.of(Resource.COAL, Resource.GARBAGE, Resource.URANIUM, Resource.URANIUM));
         checkStateString(0, 3, 9, 0);
-        assertEquals(999, pool.storageCount);
+        assertEquals(999, pool.getStorageCount());
     }
 
     @Test

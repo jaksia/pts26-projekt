@@ -20,6 +20,11 @@ public class PlayerPowerPlantsImplTest {
     private static final PowerPlantNumber OIL_NUMBER = new PowerPlantNumber(4);
     private static final PowerPlantNumber UNOWNED_NUMBER = new PowerPlantNumber(5);
 
+    private PowerPlant coal;
+    private PowerPlant oil;
+    private PowerPlant unowned;
+    private PlayerPowerPlantsImpl player;
+
     /**
      * Creates a test power plant.
      *
@@ -34,7 +39,8 @@ public class PlayerPowerPlantsImplTest {
      *
      * @return the power plant
      */
-    private static PowerPlant plant(int number, List<Resource> accepted, int required, int cities) {
+    private static PowerPlant plant(final int number, final List<Resource> accepted, final int required,
+            final int cities) {
         return new PowerPlant(new PowerPlantNumber(number), accepted, required, cities);
     }
 
@@ -46,18 +52,13 @@ public class PlayerPowerPlantsImplTest {
      *
      * @return counts by resource type
      */
-    private static Map<Resource, Integer> counts(Resource... resources) {
+    private static Map<Resource, Integer> counts(final Resource... resources) {
         Map<Resource, Integer> counts = new EnumMap<>(Resource.class);
         for (Resource resource : resources) {
             counts.merge(resource, 1, Integer::sum);
         }
         return counts;
     }
-
-    private PowerPlant coal;
-    private PowerPlant oil;
-    private PowerPlant unowned;
-    private PlayerPowerPlantsImpl player;
 
     /** Builds a player with two owned plants and one plant only in the catalog. */
     @Before

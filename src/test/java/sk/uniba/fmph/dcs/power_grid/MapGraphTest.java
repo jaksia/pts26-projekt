@@ -98,7 +98,20 @@ public class MapGraphTest {
         assertThrows(IllegalArgumentException.class, () -> MapGraph.usa().areasAreConnected(Set.of(0)));
     }
 
-    /** Matches an undirected edge with the given cost. */
+    /**
+     * Matches an undirected edge with the given cost.
+     *
+     * @param edges
+     *            the edges to search
+     * @param a
+     *            one endpoint
+     * @param b
+     *            the other endpoint
+     * @param cost
+     *            the expected connection cost
+     *
+     * @return {@code true} if a matching edge is present
+     */
     private static boolean hasEdge(final List<Edge> edges, final String a, final String b, final int cost) {
         return edges.stream()
                 .anyMatch(edge -> edge.cost() == cost && ((a.equals(edge.cityA()) && b.equals(edge.cityB()))

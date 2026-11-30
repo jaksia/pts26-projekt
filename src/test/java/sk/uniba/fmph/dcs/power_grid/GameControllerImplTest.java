@@ -42,128 +42,128 @@ public class GameControllerImplTest {
     public void setupRunsOnFirstMoveOnly() {
         Fixture fixture = new Fixture();
 
-        assertEquals(0, fixture.setup.calls);
-        assertEquals("NOT_STARTED", phase(fixture.controller));
-        assertEquals(0, fixture.setup.calls);
+        assertEquals(0, fixture.setup().calls());
+        assertEquals("NOT_STARTED", phase(fixture.controller()));
+        assertEquals(0, fixture.setup().calls());
 
-        fixture.controller.selectPowerPlantToBid(PlayerColor.RED, PLANT, 1);
-        assertEquals(1, fixture.setup.calls);
-        assertEquals(1, fixture.auction.startCalls);
+        fixture.controller().selectPowerPlantToBid(PlayerColor.RED, PLANT, 1);
+        assertEquals(1, fixture.setup().calls());
+        assertEquals(1, fixture.auction().startCalls());
 
-        fixture.controller.buyResources(PlayerColor.RED, List.of());
-        assertEquals(1, fixture.setup.calls);
+        fixture.controller().buyResources(PlayerColor.RED, List.of());
+        assertEquals(1, fixture.setup().calls());
     }
 
     @Test
     public void failedAuctionActionDoesNotAdvanceTheGame() {
         Fixture fixture = new Fixture();
-        fixture.auction.result = Variant.failure(new RequestError("bid too low"));
+        fixture.auction().setResult(Variant.failure(new RequestError("bid too low")));
 
-        assertTrue(fixture.controller.selectPowerPlantToBid(PlayerColor.RED, PLANT, 1).isPresent());
-        assertEquals("AUCTION_POWER_PLANTS", phase(fixture.controller));
-        assertEquals(0, fixture.buying.startCalls);
+        assertTrue(fixture.controller().selectPowerPlantToBid(PlayerColor.RED, PLANT, 1).isPresent());
+        assertEquals("AUCTION_POWER_PLANTS", phase(fixture.controller()));
+        assertEquals(0, fixture.buying().startCalls());
     }
 
     @Test
     public void overLimitWinGatesTheAuctionAndDefersPhaseEnd() {
         Fixture fixture = new Fixture();
-        fixture.auction.result = Variant.success(PhaseStatus.PHASE_ENDS);
-        fixture.board(PlayerColor.RED).aboveLimit = true;
+        fixture.auction().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        fixture.board(PlayerColor.RED).setAboveLimit(true);
 
-        assertTrue(fixture.controller.selectPowerPlantToBid(PlayerColor.RED, PLANT, 1).isEmpty());
-        assertEquals(0, fixture.buying.startCalls);
-        assertTrue(fixture.controller.bidForCurrentPowerPlant(PlayerColor.YELLOW, 2).isPresent());
-        assertTrue(fixture.controller.removePowerPlant(PlayerColor.YELLOW, PLANT, List.of()).isPresent());
+        assertTrue(fixture.controller().selectPowerPlantToBid(PlayerColor.RED, PLANT, 1).isEmpty());
+        assertEquals(0, fixture.buying().startCalls());
+        assertTrue(fixture.controller().bidForCurrentPowerPlant(PlayerColor.YELLOW, 2).isPresent());
+        assertTrue(fixture.controller().removePowerPlant(PlayerColor.YELLOW, PLANT, List.of()).isPresent());
 
-        assertTrue(fixture.controller.removePowerPlant(PlayerColor.RED, PLANT, List.of()).isEmpty());
-        assertEquals(1, fixture.auction.removeCalls);
-        assertEquals(1, fixture.buying.startCalls);
-        assertEquals(PLAYERS, fixture.buying.lastOrder);
-        assertEquals("BUY_RESOURCES", phase(fixture.controller));
+        assertTrue(fixture.controller().removePowerPlant(PlayerColor.RED, PLANT, List.of()).isEmpty());
+        assertEquals(1, fixture.auction().removeCalls());
+        assertEquals(1, fixture.buying().startCalls());
+        assertEquals(PLAYERS, fixture.buying().lastOrder());
+        assertEquals("BUY_RESOURCES", phase(fixture.controller()));
     }
 
     @Test
     public void failedRemovalKeepsTheGateActive() {
         Fixture fixture = new Fixture();
-        fixture.auction.result = Variant.success(PhaseStatus.PHASE_ENDS);
-        fixture.auction.removeResult = Variant.failure(new RequestError("resources not stored"));
-        fixture.board(PlayerColor.RED).aboveLimit = true;
+        fixture.auction().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        fixture.auction().setRemoveResult(Variant.failure(new RequestError("resources not stored")));
+        fixture.board(PlayerColor.RED).setAboveLimit(true);
 
-        fixture.controller.selectPowerPlantToBid(PlayerColor.RED, PLANT, 1);
-        assertTrue(fixture.controller.removePowerPlant(PlayerColor.RED, PLANT, List.of()).isPresent());
-        assertEquals(0, fixture.buying.startCalls);
-        assertTrue(fixture.board(PlayerColor.RED).aboveLimit);
+        fixture.controller().selectPowerPlantToBid(PlayerColor.RED, PLANT, 1);
+        assertTrue(fixture.controller().removePowerPlant(PlayerColor.RED, PLANT, List.of()).isPresent());
+        assertEquals(0, fixture.buying().startCalls());
+        assertTrue(fixture.board(PlayerColor.RED).isAboveLimit());
 
-        fixture.auction.removeResult = Variant.success(PhaseStatus.PHASE_CONTINUES);
-        fixture.auction.onSuccessfulRemove.run();
-        assertTrue(fixture.controller.removePowerPlant(PlayerColor.RED, PLANT, List.of()).isEmpty());
-        assertEquals(1, fixture.buying.startCalls);
+        fixture.auction().setRemoveResult(Variant.success(PhaseStatus.PHASE_CONTINUES));
+        fixture.auction().runOnSuccessfulRemove();
+        assertTrue(fixture.controller().removePowerPlant(PlayerColor.RED, PLANT, List.of()).isEmpty());
+        assertEquals(1, fixture.buying().startCalls());
     }
 
     @Test
     public void phasesAdvanceInOrderAndNewRoundReordersPlayers() {
         Fixture fixture = new Fixture();
-        fixture.auction.result = Variant.success(PhaseStatus.PHASE_ENDS);
-        fixture.buying.result = Variant.success(PhaseStatus.PHASE_ENDS);
-        fixture.building.result = Variant.success(PhaseStatus.PHASE_ENDS);
-        fixture.bureaucracy.result = Variant.success(PhaseStatus.PHASE_ENDS);
+        fixture.auction().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        fixture.buying().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        fixture.building().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        fixture.bureaucracy().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
 
-        assertTrue(fixture.controller.selectPowerPlantToBid(PlayerColor.RED, PLANT, 1).isEmpty());
-        assertTrue(fixture.controller.buyResources(PlayerColor.RED, List.of(Resource.COAL)).isEmpty());
-        assertTrue(fixture.controller.buyHouses(PlayerColor.RED, List.of()).isEmpty());
-        assertTrue(fixture.controller.usePowerPlants(PlayerColor.RED, List.of(PLANT), List.of()).isEmpty());
+        assertTrue(fixture.controller().selectPowerPlantToBid(PlayerColor.RED, PLANT, 1).isEmpty());
+        assertTrue(fixture.controller().buyResources(PlayerColor.RED, List.of(Resource.COAL)).isEmpty());
+        assertTrue(fixture.controller().buyHouses(PlayerColor.RED, List.of()).isEmpty());
+        assertTrue(fixture.controller().usePowerPlants(PlayerColor.RED, List.of(PLANT), List.of()).isEmpty());
 
-        assertEquals(1, fixture.buying.startCalls);
-        assertEquals(1, fixture.building.startCalls);
-        assertEquals(1, fixture.bureaucracy.startCalls);
-        assertEquals(2, fixture.order.reorderCalls);
-        assertEquals(2, fixture.auction.startCalls);
-        assertEquals(PLAYERS, fixture.bureaucracy.lastOrder);
-        assertEquals("AUCTION_POWER_PLANTS", phase(fixture.controller));
+        assertEquals(1, fixture.buying().startCalls());
+        assertEquals(1, fixture.building().startCalls());
+        assertEquals(1, fixture.bureaucracy().startCalls());
+        assertEquals(2, fixture.order().reorderCalls());
+        assertEquals(2, fixture.auction().startCalls());
+        assertEquals(PLAYERS, fixture.bureaucracy().lastOrder());
+        assertEquals("AUCTION_POWER_PLANTS", phase(fixture.controller()));
     }
 
     @Test
     public void gameEndsImmediatelyAndReportsFinalResult() {
         Fixture fixture = new Fixture();
-        fixture.auction.result = Variant.success(PhaseStatus.PHASE_ENDS);
-        fixture.buying.result = Variant.success(PhaseStatus.PHASE_ENDS);
-        fixture.building.result = Variant.success(PhaseStatus.GAME_ENDS);
-        fixture.order.gameResult = List.of(PlayerColor.YELLOW, PlayerColor.RED, PlayerColor.BLUE);
+        fixture.auction().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        fixture.buying().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        fixture.building().setResult(Variant.success(PhaseStatus.GAME_ENDS));
+        fixture.order().setGameResult(List.of(PlayerColor.YELLOW, PlayerColor.RED, PlayerColor.BLUE));
 
-        fixture.controller.selectPowerPlantToBid(PlayerColor.RED, PLANT, 1);
-        fixture.controller.buyResources(PlayerColor.RED, List.of());
-        assertTrue(fixture.controller.buyHouses(PlayerColor.RED, List.of()).isEmpty());
+        fixture.controller().selectPowerPlantToBid(PlayerColor.RED, PLANT, 1);
+        fixture.controller().buyResources(PlayerColor.RED, List.of());
+        assertTrue(fixture.controller().buyHouses(PlayerColor.RED, List.of()).isEmpty());
 
-        JSONObject state = new JSONObject(fixture.controller.getState());
+        JSONObject state = new JSONObject(fixture.controller().getState());
         assertEquals("GAME_END", state.getString("gamePhase"));
         assertEquals("YELLOW", state.getJSONArray("gameResult").getString(0));
         assertFalse(state.has("phaseState"));
-        assertTrue(fixture.controller.buyResources(PlayerColor.RED, List.of()).isPresent());
+        assertTrue(fixture.controller().buyResources(PlayerColor.RED, List.of()).isPresent());
     }
 
     @Test
     public void step3IsCheckedAfterAuctionAndBeforeNewRound() {
         Fixture fixture = new Fixture();
-        fixture.auction.result = Variant.success(PhaseStatus.PHASE_ENDS);
-        fixture.buying.result = Variant.success(PhaseStatus.PHASE_ENDS);
-        fixture.building.result = Variant.success(PhaseStatus.PHASE_ENDS);
-        fixture.bureaucracy.result = Variant.success(PhaseStatus.PHASE_ENDS);
-        fixture.plantMarket.step3Start = true;
+        fixture.auction().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        fixture.buying().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        fixture.building().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        fixture.bureaucracy().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        fixture.plantMarket().setStep3Start(true);
 
-        fixture.controller.selectPowerPlantToBid(PlayerColor.RED, PLANT, 1);
-        assertEquals(1, fixture.step.step3Calls);
-        fixture.controller.buyResources(PlayerColor.RED, List.of());
-        fixture.controller.buyHouses(PlayerColor.RED, List.of());
-        fixture.controller.usePowerPlants(PlayerColor.RED, List.of(PLANT), List.of());
-        assertEquals(2, fixture.step.step3Calls);
+        fixture.controller().selectPowerPlantToBid(PlayerColor.RED, PLANT, 1);
+        assertEquals(1, fixture.step().step3Calls());
+        fixture.controller().buyResources(PlayerColor.RED, List.of());
+        fixture.controller().buyHouses(PlayerColor.RED, List.of());
+        fixture.controller().usePowerPlants(PlayerColor.RED, List.of(PLANT), List.of());
+        assertEquals(2, fixture.step().step3Calls());
     }
 
     @Test
     public void stateReportsPhaseStepOrderAndPlayers() {
         Fixture fixture = new Fixture();
-        fixture.controller.selectPowerPlantToBid(PlayerColor.RED, PLANT, 1);
+        fixture.controller().selectPowerPlantToBid(PlayerColor.RED, PLANT, 1);
 
-        JSONObject state = new JSONObject(fixture.controller.getState());
+        JSONObject state = new JSONObject(fixture.controller().getState());
         assertEquals("AUCTION_POWER_PLANTS", state.getString("gamePhase"));
         assertEquals(1, state.getInt("step"));
         assertEquals(PLAYERS.size(), state.getJSONArray("playerOrder").length());
@@ -234,26 +234,62 @@ public class GameControllerImplTest {
 
     /** Builds the controller with a fake setup holding all phase collaborators. */
     private static final class Fixture {
-        final FakeOrder order = new FakeOrder();
-        final FakeAuction auction = new FakeAuction();
-        final FakePhase buying = new FakePhase();
-        final FakePhase building = new FakePhase();
-        final FakePhase bureaucracy = new FakePhase();
-        final FakeStep step = new FakeStep();
-        final FakePlantMarket plantMarket = new FakePlantMarket();
-        final Map<PlayerColor, FakeBoard> boards = new EnumMap<>(PlayerColor.class);
-        final FakeSetup setup;
-        final GameControllerImpl controller;
+        private final FakeOrder order = new FakeOrder();
+        private final FakeAuction auction = new FakeAuction();
+        private final FakePhase buying = new FakePhase();
+        private final FakePhase building = new FakePhase();
+        private final FakePhase bureaucracy = new FakePhase();
+        private final FakeStep step = new FakeStep();
+        private final FakePlantMarket plantMarket = new FakePlantMarket();
+        private final Map<PlayerColor, FakeBoard> boards = new EnumMap<>(PlayerColor.class);
+        private final FakeSetup setup;
+        private final GameControllerImpl controller;
 
         Fixture() {
             for (PlayerColor color : PLAYERS) {
                 boards.put(color, new FakeBoard());
             }
-            auction.onSuccessfulRemove = () -> boards.get(PlayerColor.RED).aboveLimit = false;
+            auction.setOnSuccessfulRemove(() -> boards.get(PlayerColor.RED).setAboveLimit(false));
             setup = new FakeSetup(() -> new GameSetup.Result(order.reorder(), "fake", Set.of(), order, auction, buying,
                     building, bureaucracy, step, plantMarket, emptyMarket(),
                     new EnumMap<PlayerColor, PlayerBoardFacade>(boards)));
             controller = new GameControllerImpl(setup, CONFIG);
+        }
+
+        FakeOrder order() {
+            return order;
+        }
+
+        FakeAuction auction() {
+            return auction;
+        }
+
+        FakePhase buying() {
+            return buying;
+        }
+
+        FakePhase building() {
+            return building;
+        }
+
+        FakePhase bureaucracy() {
+            return bureaucracy;
+        }
+
+        FakeStep step() {
+            return step;
+        }
+
+        FakePlantMarket plantMarket() {
+            return plantMarket;
+        }
+
+        FakeSetup setup() {
+            return setup;
+        }
+
+        GameControllerImpl controller() {
+            return controller;
         }
 
         FakeBoard board(final PlayerColor player) {
@@ -276,10 +312,14 @@ public class GameControllerImplTest {
     /** Calls the supplied builder once, on the first player action. */
     private static final class FakeSetup implements GameSetup {
         private final Supplier<Result> builder;
-        int calls;
+        private int calls;
 
         FakeSetup(final Supplier<Result> builder) {
             this.builder = builder;
+        }
+
+        int calls() {
+            return calls;
         }
 
         @Override
@@ -291,8 +331,16 @@ public class GameControllerImplTest {
 
     /** Deterministic order collaborator. */
     private static final class FakeOrder implements DeterminePlayerOrder {
-        int reorderCalls;
-        List<PlayerColor> gameResult = PLAYERS;
+        private int reorderCalls;
+        private List<PlayerColor> gameResult = PLAYERS;
+
+        int reorderCalls() {
+            return reorderCalls;
+        }
+
+        void setGameResult(final List<PlayerColor> gameResult) {
+            this.gameResult = gameResult;
+        }
 
         @Override
         public List<PlayerColor> reorder() {
@@ -308,12 +356,36 @@ public class GameControllerImplTest {
 
     /** Auction fake that can gate removal and simulate a successful board-level removal. */
     private static final class FakeAuction implements AuctionPowerPlants {
-        Variant<PhaseStatus, RequestError> result = Variant.success(PhaseStatus.PHASE_CONTINUES);
-        Variant<PhaseStatus, RequestError> removeResult = Variant.success(PhaseStatus.PHASE_CONTINUES);
-        Runnable onSuccessfulRemove = () -> {
+        private Variant<PhaseStatus, RequestError> result = Variant.success(PhaseStatus.PHASE_CONTINUES);
+        private Variant<PhaseStatus, RequestError> removeResult = Variant.success(PhaseStatus.PHASE_CONTINUES);
+        private Runnable onSuccessfulRemove = () -> {
         };
-        int startCalls;
-        int removeCalls;
+        private int startCalls;
+        private int removeCalls;
+
+        void setResult(final Variant<PhaseStatus, RequestError> result) {
+            this.result = result;
+        }
+
+        void setRemoveResult(final Variant<PhaseStatus, RequestError> removeResult) {
+            this.removeResult = removeResult;
+        }
+
+        void setOnSuccessfulRemove(final Runnable onSuccessfulRemove) {
+            this.onSuccessfulRemove = onSuccessfulRemove;
+        }
+
+        void runOnSuccessfulRemove() {
+            onSuccessfulRemove.run();
+        }
+
+        int startCalls() {
+            return startCalls;
+        }
+
+        int removeCalls() {
+            return removeCalls;
+        }
 
         @Override
         public void startPhase(final List<PlayerColor> playerOrder) {
@@ -359,9 +431,21 @@ public class GameControllerImplTest {
 
     /** One fake serves all three non-auction phases. */
     private static final class FakePhase implements BuyingResources, BuildingHouses, Bureaucracy {
-        Variant<PhaseStatus, RequestError> result = Variant.success(PhaseStatus.PHASE_CONTINUES);
-        int startCalls;
-        List<PlayerColor> lastOrder = List.of();
+        private Variant<PhaseStatus, RequestError> result = Variant.success(PhaseStatus.PHASE_CONTINUES);
+        private int startCalls;
+        private List<PlayerColor> lastOrder = List.of();
+
+        void setResult(final Variant<PhaseStatus, RequestError> result) {
+            this.result = result;
+        }
+
+        int startCalls() {
+            return startCalls;
+        }
+
+        List<PlayerColor> lastOrder() {
+            return lastOrder;
+        }
 
         @Override
         public void startPhase(final List<PlayerColor> playerOrder) {
@@ -394,7 +478,11 @@ public class GameControllerImplTest {
 
     /** Step tracker fake. */
     private static final class FakeStep implements CheckAndBumpStep {
-        int step3Calls;
+        private int step3Calls;
+
+        int step3Calls() {
+            return step3Calls;
+        }
 
         @Override
         public int getStep() {
@@ -414,7 +502,11 @@ public class GameControllerImplTest {
 
     /** Power plant market fake used only for the Step 3 trigger. */
     private static final class FakePlantMarket implements PowerPlantMarket {
-        boolean step3Start;
+        private boolean step3Start;
+
+        void setStep3Start(final boolean step3Start) {
+            this.step3Start = step3Start;
+        }
 
         @Override
         public Optional<RequestError> canTakePowerPlant(final PowerPlantNumber ppn, final int price) {
@@ -459,7 +551,15 @@ public class GameControllerImplTest {
 
     /** Board fake whose over-limit flag is controlled by each test. */
     private static final class FakeBoard implements PlayerBoardFacade {
-        boolean aboveLimit;
+        private boolean aboveLimit;
+
+        void setAboveLimit(final boolean aboveLimit) {
+            this.aboveLimit = aboveLimit;
+        }
+
+        boolean isAboveLimit() {
+            return aboveLimit;
+        }
 
         @Override
         public PowerPlantNumber bestPowerPlantNumber() {

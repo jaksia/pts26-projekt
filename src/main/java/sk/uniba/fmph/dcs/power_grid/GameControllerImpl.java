@@ -83,32 +83,32 @@ public final class GameControllerImpl implements GameController {
     }
 
     @Override
-    public synchronized Optional<RequestError> selectPowerPlantToBid(final PlayerColor player,
-            final PowerPlantNumber ppn, final int firstBid) {
+    public Optional<RequestError> selectPowerPlantToBid(final PlayerColor player, final PowerPlantNumber ppn,
+            final int firstBid) {
         ensureStarted();
         return auctionAction(player, () -> auctionPowerPlants.selectPowerPlantToBid(player, ppn, firstBid));
     }
 
     @Override
-    public synchronized Optional<RequestError> doNotWantPowerPlant(final PlayerColor player) {
+    public Optional<RequestError> doNotWantPowerPlant(final PlayerColor player) {
         ensureStarted();
         return auctionAction(player, () -> auctionPowerPlants.doNotWantPowerPlant(player));
     }
 
     @Override
-    public synchronized Optional<RequestError> bidForCurrentPowerPlant(final PlayerColor player, final int bid) {
+    public Optional<RequestError> bidForCurrentPowerPlant(final PlayerColor player, final int bid) {
         ensureStarted();
         return auctionAction(player, () -> auctionPowerPlants.bidForCurrentPowerPlant(player, bid));
     }
 
     @Override
-    public synchronized Optional<RequestError> doNotBidForCurrentPowerPlant(final PlayerColor player) {
+    public Optional<RequestError> doNotBidForCurrentPowerPlant(final PlayerColor player) {
         ensureStarted();
         return auctionAction(player, () -> auctionPowerPlants.doNotBidForCurrentPowerPlant(player));
     }
 
     @Override
-    public synchronized Optional<RequestError> removePowerPlant(final PlayerColor player, final PowerPlantNumber ppn,
+    public Optional<RequestError> removePowerPlant(final PlayerColor player, final PowerPlantNumber ppn,
             final List<Resource> resources) {
         ensureStarted();
         final Optional<RequestError> rejection = checkAction(GamePhase.AUCTION_POWER_PLANTS, player);
@@ -138,27 +138,27 @@ public final class GameControllerImpl implements GameController {
     }
 
     @Override
-    public synchronized Optional<RequestError> buyResources(final PlayerColor player, final List<Resource> resources) {
+    public Optional<RequestError> buyResources(final PlayerColor player, final List<Resource> resources) {
         ensureStarted();
         return perform(GamePhase.BUY_RESOURCES, player, () -> buyingResources.buyResources(player, resources));
     }
 
     @Override
-    public synchronized Optional<RequestError> buyHouses(final PlayerColor player, final List<String> townNames) {
+    public Optional<RequestError> buyHouses(final PlayerColor player, final List<String> townNames) {
         ensureStarted();
         // An empty town list is the player's way of ending the turn.
         return perform(GamePhase.BUY_HOUSES, player, () -> buildingHouses.buyHouses(player, townNames));
     }
 
     @Override
-    public synchronized Optional<RequestError> usePowerPlants(final PlayerColor player,
-            final List<PowerPlantNumber> ppns, final List<Resource> resourcesToBurn) {
+    public Optional<RequestError> usePowerPlants(final PlayerColor player, final List<PowerPlantNumber> ppns,
+            final List<Resource> resourcesToBurn) {
         ensureStarted();
         return perform(GamePhase.BUREAUCRACY, player, () -> bureaucracy.usePowerPlants(player, ppns, resourcesToBurn));
     }
 
     @Override
-    public synchronized String getState() {
+    public String getState() {
         // Reading state must not start a game; only a player action may call setup.
         if (game == null) {
             return new JSONObject().put("gamePhase", "NOT_STARTED").put("step", 1).put("playerOrder", new JSONArray())

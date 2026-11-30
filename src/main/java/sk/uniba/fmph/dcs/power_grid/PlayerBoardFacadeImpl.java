@@ -61,7 +61,7 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
      */
     public static PlayerBoardFacadeImpl create(final ResourceMarket market, final ResourcePool pool,
             final int startingMoney) {
-        final PlayerMoney money = new PlayerMoneyImpl(startingMoney);
+        final PlayerMoney money = new PlaceholderPlayerMoney(startingMoney);
         final PlayerPowerPlants plants = new PlayerPowerPlantsImpl(new StoreResourcesImpl(), new UsePowerPlantsImpl(),
                 new MaximumNumberOfUsablePowerPlantsImpl());
         final PlayerResources resources = new PlayerResourcesImpl(market, money, plants, pool);

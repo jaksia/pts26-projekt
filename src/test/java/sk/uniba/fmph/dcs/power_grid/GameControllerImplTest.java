@@ -116,10 +116,27 @@ public class GameControllerImplTest {
         assertEquals(1, fixture.buying().startCalls());
         assertEquals(1, fixture.building().startCalls());
         assertEquals(1, fixture.bureaucracy().startCalls());
-        assertEquals(2, fixture.order().reorderCalls());
+        assertEquals(3, fixture.order().reorderCalls());
         assertEquals(2, fixture.auction().startCalls());
         assertEquals(PLAYERS, fixture.bureaucracy().lastOrder());
         assertEquals("AUCTION_POWER_PLANTS", phase(fixture.controller()));
+    }
+
+    @Test
+    public void firstAuctionReordersBuyingAndBuildingPlayers() {
+        Fixture fixture = new Fixture();
+        fixture.auction().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        fixture.buying().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        List<PlayerColor> reordered = List.of(PlayerColor.BLUE, PlayerColor.RED, PlayerColor.YELLOW);
+        fixture.order().setOrders(List.of(PLAYERS, reordered));
+
+        assertTrue(fixture.controller().selectPowerPlantToBid(PlayerColor.RED, PLANT, 1).isEmpty());
+
+        assertEquals(2, fixture.order().reorderCalls());
+        assertEquals(reordered, fixture.buying().lastOrder());
+
+        assertTrue(fixture.controller().buyResources(PlayerColor.RED, List.of()).isEmpty());
+        assertEquals(reordered, fixture.building().lastOrder());
     }
 
     @Test
@@ -331,11 +348,17 @@ public class GameControllerImplTest {
 
     /** Deterministic order collaborator. */
     private static final class FakeOrder implements DeterminePlayerOrder {
+        private final List<List<PlayerColor>> orders = new ArrayList<>(List.of(PLAYERS));
         private int reorderCalls;
         private List<PlayerColor> gameResult = PLAYERS;
 
         int reorderCalls() {
             return reorderCalls;
+        }
+
+        void setOrders(final List<List<PlayerColor>> orders) {
+            this.orders.clear();
+            this.orders.addAll(orders);
         }
 
         void setGameResult(final List<PlayerColor> gameResult) {
@@ -344,8 +367,9 @@ public class GameControllerImplTest {
 
         @Override
         public List<PlayerColor> reorder() {
+            List<PlayerColor> result = orders.get(Math.min(reorderCalls, orders.size() - 1));
             reorderCalls++;
-            return new ArrayList<>(PLAYERS);
+            return new ArrayList<>(result);
         }
 
         @Override

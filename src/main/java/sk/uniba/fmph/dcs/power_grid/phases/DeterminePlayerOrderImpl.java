@@ -64,7 +64,7 @@ public final class DeterminePlayerOrderImpl implements DeterminePlayerOrder {
     // and money are the same, in that moment best power plant number determines the true result
     private Comparator<PlayerColor> resultComparator() {
         return Comparator.comparingInt(this::poweredCities).reversed()
-                .thenComparing(Comparator.comparingInt((PlayerColor p) -> boards.get(p).outstandingMoney()).reversed())
+                .thenComparing(Comparator.comparingInt((PlayerColor p) -> boards.get(p).currentMoney()).reversed())
                 .thenComparing(Comparator.comparingInt(this::bestPowerPlantNumber).reversed());
     }
 

@@ -234,16 +234,16 @@ public class GameControllerImplTest {
 
     /** Builds the controller with a fake setup holding all phase collaborators. */
     private static final class Fixture {
-        final FakeOrder order = new FakeOrder();
-        final FakeAuction auction = new FakeAuction();
-        final FakePhase buying = new FakePhase();
-        final FakePhase building = new FakePhase();
-        final FakePhase bureaucracy = new FakePhase();
-        final FakeStep step = new FakeStep();
-        final FakePlantMarket plantMarket = new FakePlantMarket();
-        final Map<PlayerColor, FakeBoard> boards = new EnumMap<>(PlayerColor.class);
-        final FakeSetup setup;
-        final GameControllerImpl controller;
+        private final FakeOrder order = new FakeOrder();
+        private final FakeAuction auction = new FakeAuction();
+        private final FakePhase buying = new FakePhase();
+        private final FakePhase building = new FakePhase();
+        private final FakePhase bureaucracy = new FakePhase();
+        private final FakeStep step = new FakeStep();
+        private final FakePlantMarket plantMarket = new FakePlantMarket();
+        private final Map<PlayerColor, FakeBoard> boards = new EnumMap<>(PlayerColor.class);
+        private final FakeSetup setup;
+        private final GameControllerImpl controller;
 
         Fixture() {
             for (PlayerColor color : PLAYERS) {
@@ -276,7 +276,7 @@ public class GameControllerImplTest {
     /** Calls the supplied builder once, on the first player action. */
     private static final class FakeSetup implements GameSetup {
         private final Supplier<Result> builder;
-        int calls;
+        private int calls;
 
         FakeSetup(final Supplier<Result> builder) {
             this.builder = builder;
@@ -291,8 +291,8 @@ public class GameControllerImplTest {
 
     /** Deterministic order collaborator. */
     private static final class FakeOrder implements DeterminePlayerOrder {
-        int reorderCalls;
-        List<PlayerColor> gameResult = PLAYERS;
+        private int reorderCalls;
+        private List<PlayerColor> gameResult = PLAYERS;
 
         @Override
         public List<PlayerColor> reorder() {
@@ -308,12 +308,12 @@ public class GameControllerImplTest {
 
     /** Auction fake that can gate removal and simulate a successful board-level removal. */
     private static final class FakeAuction implements AuctionPowerPlants {
-        Variant<PhaseStatus, RequestError> result = Variant.success(PhaseStatus.PHASE_CONTINUES);
-        Variant<PhaseStatus, RequestError> removeResult = Variant.success(PhaseStatus.PHASE_CONTINUES);
-        Runnable onSuccessfulRemove = () -> {
+        private Variant<PhaseStatus, RequestError> result = Variant.success(PhaseStatus.PHASE_CONTINUES);
+        private Variant<PhaseStatus, RequestError> removeResult = Variant.success(PhaseStatus.PHASE_CONTINUES);
+        private Runnable onSuccessfulRemove = () -> {
         };
-        int startCalls;
-        int removeCalls;
+        private int startCalls;
+        private int removeCalls;
 
         @Override
         public void startPhase(final List<PlayerColor> playerOrder) {
@@ -359,9 +359,9 @@ public class GameControllerImplTest {
 
     /** One fake serves all three non-auction phases. */
     private static final class FakePhase implements BuyingResources, BuildingHouses, Bureaucracy {
-        Variant<PhaseStatus, RequestError> result = Variant.success(PhaseStatus.PHASE_CONTINUES);
-        int startCalls;
-        List<PlayerColor> lastOrder = List.of();
+        private Variant<PhaseStatus, RequestError> result = Variant.success(PhaseStatus.PHASE_CONTINUES);
+        private int startCalls;
+        private List<PlayerColor> lastOrder = List.of();
 
         @Override
         public void startPhase(final List<PlayerColor> playerOrder) {
@@ -394,7 +394,7 @@ public class GameControllerImplTest {
 
     /** Step tracker fake. */
     private static final class FakeStep implements CheckAndBumpStep {
-        int step3Calls;
+        private int step3Calls;
 
         @Override
         public int getStep() {
@@ -414,7 +414,7 @@ public class GameControllerImplTest {
 
     /** Power plant market fake used only for the Step 3 trigger. */
     private static final class FakePlantMarket implements PowerPlantMarket {
-        boolean step3Start;
+        private boolean step3Start;
 
         @Override
         public Optional<RequestError> canTakePowerPlant(final PowerPlantNumber ppn, final int price) {
@@ -459,7 +459,7 @@ public class GameControllerImplTest {
 
     /** Board fake whose over-limit flag is controlled by each test. */
     private static final class FakeBoard implements PlayerBoardFacade {
-        boolean aboveLimit;
+        private boolean aboveLimit;
 
         @Override
         public PowerPlantNumber bestPowerPlantNumber() {
@@ -467,7 +467,7 @@ public class GameControllerImplTest {
         }
 
         @Override
-        public int outstandingMoney() {
+        public int currentMoney() {
             return 0;
         }
 

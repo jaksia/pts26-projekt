@@ -58,6 +58,21 @@ public class PlayerBoardFacadeImplTest {
     }
 
     /**
+     * An unaffordable plant is rejected before it is added, leaving the board unchanged.
+     */
+    @Test
+    public void rejectsUnaffordablePlantWithoutChangingTheBoard() {
+        MoneyFake money = new MoneyFake(3);
+        PlantsFake plants = new PlantsFake();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> facade(money, plants, new ResourcesFake()).receivePowerPlant(PLANT, 4));
+
+        assertNull(plants.received);
+        assertEquals(3, money.currentMoney());
+    }
+
+    /**
      * The controller can ask the facade whether a removal prompt is required.
      */
     @Test
@@ -130,6 +145,38 @@ public class PlayerBoardFacadeImplTest {
 
         assertEquals(Optional.empty(), error);
         assertEquals(13, money.currentMoney());
+    }
+
+    /**
+     * The clamped town count is converted by the real wallet using the rulebook payment table.
+     */
+    @Test
+    public void creditsTheRulebookPaymentForTheClampedTownCount() {
+        PlayerMoneyImpl money = new PlayerMoneyImpl(10);
+        ResourcesFake resources = new ResourcesFake();
+        resources.respondWith(Variant.success(5));
+
+        Optional<RequestError> error = facade(money, new PlantsFake(), resources, new TownsFake(3))
+                .usePowerPlants(PlayerColor.RED, List.of(PLANT.number()), List.of(Resource.COAL));
+
+        assertEquals(Optional.empty(), error);
+        assertEquals(54, money.currentMoney());
+    }
+
+    /**
+     * A player with no built towns still earns the guaranteed minimum for supplying nothing.
+     */
+    @Test
+    public void paysTheMinimumWhenThePlayerHasNoBuiltTowns() {
+        PlayerMoneyImpl money = new PlayerMoneyImpl(10);
+        ResourcesFake resources = new ResourcesFake();
+        resources.respondWith(Variant.success(5));
+
+        Optional<RequestError> error = facade(money, new PlantsFake(), resources, new TownsFake(0))
+                .usePowerPlants(PlayerColor.RED, List.of(PLANT.number()), List.of(Resource.COAL));
+
+        assertEquals(Optional.empty(), error);
+        assertEquals(20, money.currentMoney());
     }
 
     /**

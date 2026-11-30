@@ -153,6 +153,9 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
     @Override
     public boolean receivePowerPlant(final PowerPlant plant, final int price) {
         Objects.requireNonNull(plant, "plant must not be null");
+        if (!money.hasEnoughMoney(price)) {
+            throw new IllegalArgumentException("Not enough money for power plant " + plant.number());
+        }
         boolean withinLimit = plants.receivePowerPlant(plant);
         spendMoney(price);
         return withinLimit;
@@ -224,9 +227,10 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
         if (resourcesToBurn.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("resourcesToBurn must not contain null values");
         }
+        // Read the built-town count before burning resources so a failed lookup cannot leave the board half-updated.
+        final int builtTowns = towns.getNumberOfHouses(player);
         switch (resources.usePowerPlants(ppns, resourcesToBurn)) {
             case Variant.Success<Integer, RequestError> success -> {
-                final int builtTowns = towns.getNumberOfHouses(player);
                 money.receiveMoney(Math.min(success.value(), builtTowns));
                 return Optional.empty();
             }

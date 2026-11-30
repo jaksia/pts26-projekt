@@ -1,32 +1,28 @@
 package sk.uniba.fmph.dcs.power_grid;
 
-import java.util.List;
 import java.util.Objects;
 
 public final class CheckAndBumpStepImpl implements CheckAndBumpStep {
     private final Towns towns;
     private final ResourceMarket resourceMarket;
     private final PowerPlantMarket powerPlantMarket;
-    private final List<PlayerColor> players;
     private final int step2Threshold;
 
     private int step = 1;
 
     public CheckAndBumpStepImpl(final Towns towns, final ResourceMarket resourceMarket,
-            final PowerPlantMarket powerPlantMarket, final List<PlayerColor> players) {
+            final PowerPlantMarket powerPlantMarket, final int playerCount) {
         Objects.requireNonNull(towns, "towns must not be null");
         Objects.requireNonNull(resourceMarket, "resource market must not be null");
         Objects.requireNonNull(powerPlantMarket, "power plant market must not be null");
-        Objects.requireNonNull(players, "players must not be null");
-        if (players.stream().anyMatch(Objects::isNull)) {
-            throw new IllegalArgumentException("players must not contain null values");
+        if (playerCount < 3 || playerCount > 6) {
+            throw new IllegalArgumentException("Unsupported number of players: " + playerCount);
         }
 
         this.towns = towns;
         this.resourceMarket = resourceMarket;
         this.powerPlantMarket = powerPlantMarket;
-        this.players = List.copyOf(players);
-        this.step2Threshold = step2ThresholdFor(players.size());
+        this.step2Threshold = step2ThresholdFor(playerCount);
     }
 
     @Override
@@ -40,11 +36,9 @@ public final class CheckAndBumpStepImpl implements CheckAndBumpStep {
             return;
         }
 
-        for (PlayerColor player : players) {
-            if (towns.getNumberOfHouses(player) >= step2Threshold) {
-                startStep2();
-                return;
-            }
+        if (towns.getMaxNumberOfHouses() >= step2Threshold) {
+            startStep2();
+            return;
         }
     }
 

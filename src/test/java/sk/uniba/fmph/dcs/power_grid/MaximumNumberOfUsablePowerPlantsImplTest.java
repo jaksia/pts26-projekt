@@ -11,6 +11,8 @@ import org.junit.Test;
 /** Tests for {@link MaximumNumberOfUsablePowerPlantsImpl}. */
 public class MaximumNumberOfUsablePowerPlantsImplTest {
 
+    private final MaximumNumberOfUsablePowerPlants maximum = new MaximumNumberOfUsablePowerPlantsImpl();
+
     /**
      * Creates a test power plant.
      *
@@ -25,7 +27,8 @@ public class MaximumNumberOfUsablePowerPlantsImplTest {
      *
      * @return the power plant
      */
-    private static PowerPlant plant(int number, List<Resource> accepted, int required, int cities) {
+    private static PowerPlant plant(final int number, final List<Resource> accepted, final int required,
+            final int cities) {
         return new PowerPlant(new PowerPlantNumber(number), accepted, required, cities);
     }
 
@@ -37,15 +40,13 @@ public class MaximumNumberOfUsablePowerPlantsImplTest {
      *
      * @return counts by resource type
      */
-    private static Map<Resource, Integer> counts(Resource... resources) {
+    private static Map<Resource, Integer> counts(final Resource... resources) {
         Map<Resource, Integer> counts = new EnumMap<>(Resource.class);
         for (Resource resource : resources) {
             counts.merge(resource, 1, Integer::sum);
         }
         return counts;
     }
-
-    private final MaximumNumberOfUsablePowerPlants maximum = new MaximumNumberOfUsablePowerPlantsImpl();
 
     /** All plants are used when every one can be fueled. */
     @Test

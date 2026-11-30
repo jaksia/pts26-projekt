@@ -10,14 +10,16 @@ import java.util.Map;
  * Default implementation of the common resource supply.
  * <p>
  * The 84 resource tokens (24 coal, 24 oil, 24 garbage, 12 uranium — rulebook p. 2) are split between the {@code supply}
- * next to the market (p. 3) and, on the USA map only, the coal storage space (p. 3); the constructor receives both
- * parts, so no map-specific setup is invented here.
+ * next to the market and, on the USA map only, the dedicated coal storage space (p. 3). The {@code usa} flag routes
+ * coal returns and refill requests to that storage; every other resource always uses the common supply. The storage
+ * starts empty and is never used on Germany.
  * </p>
  * <p>
- * {@link #takeResources(List)} removes only the tokens the supply can provide and returns them (partial resupply is
- * expected when resources are hoarded on plants — rulebook p. 7). {@link #putResources(List)} returns tokens to the
- * supply, never to the market (rulebook pp. 5–6). {@link #getFromStorageSpace(List)} is the green interface's storage
- * abstraction; its contents are injected through the constructor.
+ * {@link #takeResources(List)} removes only the tokens the relevant source can provide and returns them (partial
+ * resupply is expected when resources are hoarded on plants — rulebook p. 7). {@link #putResources(List)} returns
+ * tokens to the supply or, on USA, to the coal storage, never to the market (rulebook pp. 5–7).
+ * {@link #getFromStorageSpace(List)} is the green interface's storage abstraction for the USA coal purchase path
+ * (rulebook p. 5).
  * </p>
  */
 public final class ResourcePoolImpl implements ResourcePool {
@@ -29,25 +31,43 @@ public final class ResourcePoolImpl implements ResourcePool {
 
     private final EnumMap<Resource, Integer> supply;
     private final EnumMap<Resource, Integer> storage;
+    private final boolean usa;
 
+    /**
+     * Creates a Germany-style pool with no USA coal storage.
+     *
+     * @param supply
+     *            the tokens in the common supply
+     */
     public ResourcePoolImpl(final Map<Resource, Integer> supply) {
-        this(supply, Map.of());
+        this(supply, false);
     }
 
-    public ResourcePoolImpl(final Map<Resource, Integer> supply, final Map<Resource, Integer> storage) {
+    /**
+     * Creates a pool for the selected map.
+     *
+     * @param supply
+     *            the tokens in the common supply
+     * @param usa
+     *            whether coal uses the dedicated USA storage space
+     */
+    public ResourcePoolImpl(final Map<Resource, Integer> supply, final boolean usa) {
         requireCounts(supply, "supply");
-        requireCounts(storage, "storage");
-        requireTotals(supply, storage);
         this.supply = copy(supply);
-        this.storage = copy(storage);
+        this.storage = copy(Map.of());
+        this.usa = usa;
+        requireTotals(this.supply, this.storage);
     }
 
     @Override
     public boolean canTakeResourcesFromStorageSpace(final List<Resource> resources) {
         requireResources(resources, "resources");
+        if (!usa) {
+            return false;
+        }
         Map<Resource, Integer> requested = count(resources);
         for (Map.Entry<Resource, Integer> entry : requested.entrySet()) {
-            if (storage.get(entry.getKey()) < entry.getValue()) {
+            if (entry.getKey() != Resource.COAL || storage.get(entry.getKey()) < entry.getValue()) {
                 return false;
             }
         }
@@ -69,9 +89,10 @@ public final class ResourcePoolImpl implements ResourcePool {
         requireResources(resources, "resources");
         List<Resource> taken = new ArrayList<>();
         for (Resource resource : resources) {
-            int available = supply.get(resource);
+            EnumMap<Resource, Integer> source = usesCoalStorage(resource) ? storage : supply;
+            int available = source.get(resource);
             if (available > 0) {
-                supply.put(resource, available - 1);
+                source.put(resource, available - 1);
                 taken.add(resource);
             }
         }
@@ -90,8 +111,21 @@ public final class ResourcePoolImpl implements ResourcePool {
             }
         }
         for (Resource resource : resources) {
-            supply.put(resource, supply.get(resource) + 1);
+            EnumMap<Resource, Integer> destination = usesCoalStorage(resource) ? storage : supply;
+            destination.put(resource, destination.get(resource) + 1);
         }
+    }
+
+    /**
+     * Tells whether a resource uses the USA coal storage instead of the common supply.
+     *
+     * @param resource
+     *            the resource to route
+     *
+     * @return {@code true} for coal on the USA map
+     */
+    private boolean usesCoalStorage(final Resource resource) {
+        return usa && resource == Resource.COAL;
     }
 
     @Override

@@ -10,6 +10,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.json.JSONObject;
@@ -20,6 +21,15 @@ public class ResourcePoolImplTest {
 
     private static JSONObject state(final ResourcePoolImpl pool) {
         return new JSONObject(pool.getStateString());
+    }
+
+    private static Map<Integer, Map<Resource, Integer>> refill(final int coal) {
+        Map<Resource, Integer> step = new EnumMap<>(Resource.class);
+        step.put(Resource.COAL, coal);
+        step.put(Resource.OIL, 0);
+        step.put(Resource.GARBAGE, 0);
+        step.put(Resource.URANIUM, 0);
+        return Map.of(1, step, 2, step, 3, step);
     }
 
     @Test
@@ -39,7 +49,7 @@ public class ResourcePoolImplTest {
     }
 
     @Test
-    public void takeResourcesReturnsOnlyAvailableTokensInRequestOrder() {
+    public void germanyTakeResourcesReturnsOnlyAvailableTokensInRequestOrder() {
         ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(Resource.COAL, 2, Resource.OIL, 1));
 
         List<Resource> taken = pool
@@ -51,7 +61,7 @@ public class ResourcePoolImplTest {
     }
 
     @Test
-    public void putResourcesRestoresSupplyOnly() {
+    public void germanyPutResourcesRestoresSupplyOnly() {
         ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(Resource.COAL, 1));
         pool.takeResources(List.of(Resource.COAL));
 
@@ -62,20 +72,65 @@ public class ResourcePoolImplTest {
     }
 
     @Test
-    public void storageRequestsAreAllOrNothing() {
-        ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(), Map.of(Resource.URANIUM, 2));
+    public void germanyHasNoCoalStorage() {
+        ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(Resource.COAL, 1));
 
-        assertTrue(pool.canTakeResourcesFromStorageSpace(List.of(Resource.URANIUM, Resource.URANIUM)));
-        assertFalse(
-                pool.canTakeResourcesFromStorageSpace(List.of(Resource.URANIUM, Resource.URANIUM, Resource.URANIUM)));
-        assertFalse(pool.canTakeResourcesFromStorageSpace(List.of(Resource.URANIUM, Resource.COAL)));
+        assertFalse(pool.canTakeResourcesFromStorageSpace(List.of(Resource.COAL)));
+        assertThrows(IllegalArgumentException.class, () -> pool.getFromStorageSpace(List.of(Resource.COAL)));
+    }
+
+    @Test
+    public void usaPutResourcesSendsCoalToStorageAndOtherResourcesToSupply() {
+        ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(), true);
+
+        pool.putResources(List.of(Resource.COAL, Resource.OIL));
+
+        JSONObject state = state(pool);
+        assertEquals(0, state.getJSONObject("supply").getInt("coal"));
+        assertEquals(1, state.getJSONObject("supply").getInt("oil"));
+        assertEquals(1, state.getJSONObject("storage").getInt("coal"));
+        assertEquals(0, state.getJSONObject("storage").getInt("oil"));
+    }
+
+    @Test
+    public void usaTakeResourcesUsesCoalStorage() {
+        ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(Resource.OIL, 2), true);
+        pool.putResources(List.of(Resource.COAL));
+
+        assertEquals(List.of(Resource.COAL), pool.takeResources(List.of(Resource.COAL)));
+
+        JSONObject state = state(pool);
+        assertEquals(0, state.getJSONObject("storage").getInt("coal"));
+        assertEquals(2, state.getJSONObject("supply").getInt("oil"));
+    }
+
+    @Test
+    public void usaStorageIsCoalOnly() {
+        ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(), true);
+        pool.putResources(List.of(Resource.COAL));
+
+        assertTrue(pool.canTakeResourcesFromStorageSpace(List.of(Resource.COAL)));
+        assertFalse(pool.canTakeResourcesFromStorageSpace(List.of(Resource.OIL)));
+        assertFalse(pool.canTakeResourcesFromStorageSpace(List.of(Resource.COAL, Resource.OIL)));
+        assertThrows(IllegalArgumentException.class, () -> pool.getFromStorageSpace(List.of(Resource.OIL)));
+        assertEquals(1, state(pool).getJSONObject("storage").getInt("coal"));
+    }
+
+    @Test
+    public void storageRequestsAreAllOrNothing() {
+        ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(), true);
+        pool.putResources(List.of(Resource.COAL, Resource.COAL));
+
+        assertTrue(pool.canTakeResourcesFromStorageSpace(List.of(Resource.COAL, Resource.COAL)));
+        assertFalse(pool.canTakeResourcesFromStorageSpace(List.of(Resource.COAL, Resource.COAL, Resource.COAL)));
+        assertFalse(pool.canTakeResourcesFromStorageSpace(List.of(Resource.COAL, Resource.OIL)));
 
         assertThrows(IllegalArgumentException.class,
-                () -> pool.getFromStorageSpace(List.of(Resource.URANIUM, Resource.URANIUM, Resource.URANIUM)));
-        assertEquals(2, state(pool).getJSONObject("storage").getInt("uranium"));
+                () -> pool.getFromStorageSpace(List.of(Resource.COAL, Resource.COAL, Resource.COAL)));
+        assertEquals(2, state(pool).getJSONObject("storage").getInt("coal"));
 
-        pool.getFromStorageSpace(List.of(Resource.URANIUM, Resource.URANIUM));
-        assertEquals(0, state(pool).getJSONObject("storage").getInt("uranium"));
+        pool.getFromStorageSpace(List.of(Resource.COAL, Resource.COAL));
+        assertEquals(0, state(pool).getJSONObject("storage").getInt("coal"));
     }
 
     @Test
@@ -102,6 +157,7 @@ public class ResourcePoolImplTest {
     public void rejectsNullAndNegativeInputs() {
         assertThrows(IllegalArgumentException.class, () -> new ResourcePoolImpl(Map.of(Resource.COAL, -1)));
         assertThrows(IllegalArgumentException.class, () -> new ResourcePoolImpl(null));
+        assertThrows(IllegalArgumentException.class, () -> new ResourcePoolImpl(null, true));
         assertThrows(IllegalArgumentException.class, () -> new ResourcePoolImpl(Map.of()).takeResources(null));
         assertThrows(IllegalArgumentException.class,
                 () -> new ResourcePoolImpl(Map.of()).takeResources(Arrays.asList(Resource.COAL, null)));
@@ -121,22 +177,21 @@ public class ResourcePoolImplTest {
     @Test
     public void constructorRejectsCountsAboveTotalTokens() {
         assertThrows(IllegalArgumentException.class, () -> new ResourcePoolImpl(Map.of(Resource.COAL, 25)));
-        assertThrows(IllegalArgumentException.class,
-                () -> new ResourcePoolImpl(Map.of(Resource.COAL, 24), Map.of(Resource.COAL, 1)));
+        assertThrows(IllegalArgumentException.class, () -> new ResourcePoolImpl(Map.of(Resource.COAL, 25), true));
         assertThrows(IllegalArgumentException.class, () -> new ResourcePoolImpl(Map.of(Resource.URANIUM, 13)));
-        assertThrows(IllegalArgumentException.class, () -> new ResourcePoolImpl(Map.of(), null));
     }
 
     @Test
     public void rejectNullResourcesOnTheStoragePathsAndLeaveStateUnchanged() {
-        ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(), Map.of(Resource.URANIUM, 1));
+        ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(), true);
+        pool.putResources(List.of(Resource.COAL));
 
         assertThrows(IllegalArgumentException.class, () -> pool.canTakeResourcesFromStorageSpace(null));
         assertThrows(IllegalArgumentException.class,
-                () -> pool.canTakeResourcesFromStorageSpace(Arrays.asList(Resource.URANIUM, null)));
+                () -> pool.canTakeResourcesFromStorageSpace(Arrays.asList(Resource.COAL, null)));
         assertThrows(IllegalArgumentException.class, () -> pool.getFromStorageSpace(null));
 
-        assertEquals(1, state(pool).getJSONObject("storage").getInt("uranium"));
+        assertEquals(1, state(pool).getJSONObject("storage").getInt("coal"));
     }
 
     @Test
@@ -151,60 +206,67 @@ public class ResourcePoolImplTest {
     }
 
     @Test
-    public void supplyAndStorageCompartmentsAreIndependent() {
-        ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(Resource.COAL, 2), Map.of(Resource.COAL, 1));
-
-        pool.takeResources(List.of(Resource.COAL));
-
-        JSONObject afterTake = state(pool);
-        assertEquals(1, afterTake.getJSONObject("supply").getInt("coal"));
-        assertEquals(1, afterTake.getJSONObject("storage").getInt("coal"));
-
-        pool.getFromStorageSpace(List.of(Resource.COAL));
-
-        JSONObject afterStorage = state(pool);
-        assertEquals(1, afterStorage.getJSONObject("supply").getInt("coal"));
-        assertEquals(0, afterStorage.getJSONObject("storage").getInt("coal"));
-    }
-
-    @Test
-    public void refillUsesTheRealPoolPartiallyWhenTokensAreMissing() {
+    public void germanyRefillUsesSupplyPartiallyWhenTokensAreMissing() {
         ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(Resource.COAL, 2));
-        Map<Resource, Integer> step = new EnumMap<>(Resource.class);
-        step.put(Resource.COAL, 5);
-        step.put(Resource.OIL, 0);
-        step.put(Resource.GARBAGE, 0);
-        step.put(Resource.URANIUM, 0);
-        ResourceMarket market = new ResourceMarket(pool, List.of(), Map.of(1, step, 2, step, 3, step));
+        ResourceMarket market = new ResourceMarket(pool, List.of(), refill(5));
 
         market.refill();
 
-        // Only the two tokens actually present in the supply are resupplied (rulebook p. 7).
         JSONObject marketState = new JSONObject(market.toString());
         assertEquals(2, marketState.getInt("coal"));
         assertEquals(0, state(pool).getJSONObject("supply").getInt("coal"));
     }
 
     @Test
+    public void usaRefillUsesCoalStorage() {
+        ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(), true);
+        pool.putResources(List.of(Resource.COAL, Resource.COAL, Resource.COAL));
+        ResourceMarket market = new ResourceMarket(pool, List.of(), refill(5));
+
+        market.refill();
+
+        JSONObject marketState = new JSONObject(market.toString());
+        assertEquals(3, marketState.getInt("coal"));
+        assertEquals(0, state(pool).getJSONObject("storage").getInt("coal"));
+        assertEquals(0, state(pool).getJSONObject("supply").getInt("coal"));
+    }
+
+    @Test
+    public void usaMarketSellsCoalFromStorageForFixedEight() {
+        ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(), true);
+        pool.putResources(List.of(Resource.COAL, Resource.COAL));
+        ResourceMarket market = new ResourceMarket(pool, List.of(), refill(0));
+
+        assertEquals(Optional.of(8), market.getPrice(List.of(Resource.COAL)));
+
+        market.takeResources(List.of(Resource.COAL));
+        assertEquals(1, state(pool).getJSONObject("storage").getInt("coal"));
+    }
+
+    @Test
     public void stateHasExactlyTheDocumentedShape() {
-        JSONObject state = state(new ResourcePoolImpl(Map.of(Resource.OIL, 1), Map.of(Resource.URANIUM, 1)));
+        ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(Resource.OIL, 1), true);
+        pool.putResources(List.of(Resource.COAL));
+
+        JSONObject state = state(pool);
 
         assertEquals(Set.of("supply", "storage"), state.keySet());
         assertEquals(Resource.values().length, state.getJSONObject("supply").keySet().size());
         assertEquals(Set.of("coal", "oil", "garbage", "uranium"), state.getJSONObject("supply").keySet());
         assertEquals(Set.of("coal", "oil", "garbage", "uranium"), state.getJSONObject("storage").keySet());
         assertEquals(1, state.getJSONObject("supply").getInt("oil"));
-        assertEquals(1, state.getJSONObject("storage").getInt("uranium"));
+        assertEquals(1, state.getJSONObject("storage").getInt("coal"));
     }
 
     @Test
     public void putResourcesRejectsReturnAboveTotalWithoutChangingState() {
-        ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(Resource.COAL, 23), Map.of(Resource.COAL, 1));
+        ResourcePoolImpl pool = new ResourcePoolImpl(Map.of(Resource.COAL, 23));
+        pool.putResources(List.of(Resource.COAL));
 
         assertThrows(IllegalArgumentException.class, () -> pool.putResources(List.of(Resource.COAL)));
 
-        assertEquals(23, state(pool).getJSONObject("supply").getInt("coal"));
-        assertEquals(1, state(pool).getJSONObject("storage").getInt("coal"));
+        assertEquals(24, state(pool).getJSONObject("supply").getInt("coal"));
+        assertEquals(0, state(pool).getJSONObject("storage").getInt("coal"));
     }
 
     @Test

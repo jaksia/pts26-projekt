@@ -130,7 +130,6 @@ public final class BuildingHousesImpl implements BuildingHouses {
 
     @Override
     public String getState() {
-        // TODO later: implement
-        return "";
+        return PhaseStateJson.state("BUY_HOUSES", active, turnOrder, currentPlayer(), boards);
     }
 }

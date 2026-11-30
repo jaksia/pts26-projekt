@@ -60,6 +60,23 @@ public interface Towns {
     int getMaxNumberOfHouses();
 
     /**
+     * Serializes the houses on the map into a JSON object fragment.
+     * <p>
+     * Keys are city names in sorted order; values are arrays of player colour names in the order the houses were built.
+     * Every known city has an entry, with an empty array when unoccupied. A colour appears at most once per city, so
+     * the array length is the total number of houses in that city. Implementations append a player to a city's array
+     * only after the purchase succeeds, so rejected orders leave no trace.
+     * </p>
+     * <p>
+     * The result is a raw fragment meant for direct embedding into a larger serialized game state, not a quoted string.
+     * It must always be valid JSON and never {@code null}.
+     * </p>
+     *
+     * @return the serialized town state
+     */
+    String toString();
+
+    /**
      * Starts step 2, allowing a second house in a city (15 Elektro).
      */
     void startStep2();

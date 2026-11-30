@@ -46,6 +46,7 @@ public final class GameControllerImpl implements GameController {
     private CheckAndBumpStep checkAndBumpStep;
     private PowerPlantMarket powerPlantMarket;
     private ResourceMarket resourceMarket;
+    private Towns towns;
     private EnumMap<PlayerColor, PlayerBoardFacade> boardsByColor = new EnumMap<>(PlayerColor.class);
     private String mapName = "";
     private Set<Integer> areas = Set.of();
@@ -163,8 +164,8 @@ public final class GameControllerImpl implements GameController {
         // Reading state must not start a game; only a player action may call setup.
         if (game == null) {
             return new JSONObject().put("gamePhase", "NOT_STARTED").put("step", 1).put("playerOrder", new JSONArray())
-                    .put("map", "").put("areas", new JSONArray()).put("resourceMarket", "{}")
-                    .put("players", new JSONArray()).toString();
+                    .put("map", "").put("areas", new JSONArray()).put("resourceMarket", "{}").put("towns", "{}")
+                    .put("powerPlantMarket", "{}").put("players", new JSONArray()).toString();
         }
 
         final JSONObject state = new JSONObject();
@@ -189,6 +190,8 @@ public final class GameControllerImpl implements GameController {
         }
 
         state.put("resourceMarket", resourceMarket.toString());
+        state.put("towns", towns.toString());
+        state.put("powerPlantMarket", powerPlantMarket.toString());
         final JSONArray players = new JSONArray();
         boardsByColor.values().forEach(players::put);
         state.put("players", players);
@@ -214,6 +217,7 @@ public final class GameControllerImpl implements GameController {
         checkAndBumpStep = require(parts.step(), "step");
         powerPlantMarket = require(parts.plantMarket(), "plantMarket");
         resourceMarket = require(parts.resourceMarket(), "resourceMarket");
+        towns = require(parts.towns(), "towns");
         boardsByColor = new EnumMap<>(require(parts.boards(), "boards"));
         mapName = require(parts.mapName(), "mapName");
         areas = Set.copyOf(require(parts.areas(), "areas"));

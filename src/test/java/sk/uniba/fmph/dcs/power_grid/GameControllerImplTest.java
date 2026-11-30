@@ -160,6 +160,8 @@ public class GameControllerImplTest {
         assertEquals("GAME_END", state.getString("gamePhase"));
         assertEquals("YELLOW", state.getJSONArray("gameResult").getString(0));
         assertFalse(state.has("phaseState"));
+        assertEquals("{\"Aachen\":[\"RED\"]}", state.getString("towns"));
+        assertEquals("{\"top\":[3],\"bottom\":[4]}", state.getString("powerPlantMarket"));
         assertTrue(fixture.controller().buyResources(PlayerColor.RED, List.of()).isPresent());
     }
 
@@ -193,6 +195,18 @@ public class GameControllerImplTest {
         assertEquals(PLAYERS.size(), state.getJSONArray("players").length());
         assertEquals(0, state.getJSONArray("areas").length());
         assertEquals("auction", state.getString("phaseState"));
+        assertEquals("{\"Aachen\":[\"RED\"]}", state.getString("towns"));
+        assertEquals("{\"top\":[3],\"bottom\":[4]}", state.getString("powerPlantMarket"));
+    }
+
+    @Test
+    public void notStartedStateReportsEmptyMarkets() {
+        Fixture fixture = new Fixture();
+
+        JSONObject state = new JSONObject(fixture.controller.getState());
+        assertEquals("NOT_STARTED", state.getString("gamePhase"));
+        assertEquals("{}", state.getString("towns"));
+        assertEquals("{}", state.getString("powerPlantMarket"));
     }
 
     @Test
@@ -273,7 +287,7 @@ public class GameControllerImplTest {
             }
             auction.setOnSuccessfulRemove(() -> boards.get(PlayerColor.RED).setAboveLimit(false));
             setup = new FakeSetup(() -> new GameSetup.Result(order.reorder(), "fake", Set.of(), order, auction, buying,
-                    building, bureaucracy, step, plantMarket, emptyMarket(),
+                    building, bureaucracy, step, plantMarket, emptyMarket(), new FakeTowns(),
                     new EnumMap<PlayerColor, PlayerBoardFacade>(boards)));
             controller = new GameControllerImpl(setup, CONFIG);
         }
@@ -529,6 +543,40 @@ public class GameControllerImplTest {
         }
     }
 
+    /** Towns fake exposing a fixed state fragment. */
+    private static final class FakeTowns implements Towns {
+        @Override
+        public Variant<Integer, RequestError> buyHouses(final PlayerColor player, final List<String> townNames,
+                final int maxMoney) {
+            return Variant.success(0);
+        }
+
+        @Override
+        public int getNumberOfHouses(final PlayerColor player) {
+            return 0;
+        }
+
+        @Override
+        public int getMaxNumberOfHouses() {
+            return 0;
+        }
+
+        @Override
+        public void startStep2() {
+            // No-op fake.
+        }
+
+        @Override
+        public void startStep3() {
+            // No-op fake.
+        }
+
+        @Override
+        public String toString() {
+            return "{\"Aachen\":[\"RED\"]}";
+        }
+    }
+
     /** Power plant market fake used only for the Step 3 trigger. */
     private static final class FakePlantMarket implements PowerPlantMarket {
         private boolean step3Start;
@@ -575,6 +623,11 @@ public class GameControllerImplTest {
         @Override
         public void startStep3() {
             // No-op fake.
+        }
+
+        @Override
+        public String toString() {
+            return "{\"top\":[3],\"bottom\":[4]}";
         }
     }
 

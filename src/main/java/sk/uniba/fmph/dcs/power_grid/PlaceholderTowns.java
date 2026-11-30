@@ -35,4 +35,9 @@ public final class PlaceholderTowns implements Towns {
     public void startStep3() {
         // No-op placeholder.
     }
+
+    @Override
+    public String toString() {
+        return "{}";
+    }
 }

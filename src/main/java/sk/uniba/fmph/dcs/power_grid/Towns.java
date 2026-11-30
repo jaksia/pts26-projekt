@@ -60,6 +60,16 @@ public interface Towns {
     int getMaxNumberOfHouses();
 
     /**
+     * Starts step 2; the limit of one house per city is unchanged.
+     */
+    void startStep2();
+
+    /**
+     * Starts step 3, allowing a second house in a city.
+     */
+    void startStep3();
+
+    /**
      * Serializes the houses on the map into a JSON object fragment.
      * <p>
      * Keys are city names in sorted order; values are arrays of player colour names in the order the houses were built.
@@ -76,13 +86,4 @@ public interface Towns {
      */
     String toString();
 
-    /**
-     * Starts step 2, allowing a second house in a city (15 Elektro).
-     */
-    void startStep2();
-
-    /**
-     * Starts step 3, allowing a third house in a city (20 Elektro).
-     */
-    void startStep3();
 }

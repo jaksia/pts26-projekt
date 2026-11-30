@@ -69,7 +69,7 @@ public final class DefaultGameSetup implements GameSetup {
 
         final Map<PlayerColor, PlayerBoardFacade> boards = new EnumMap<>(PlayerColor.class);
         for (final PlayerColor color : colors) {
-            boards.put(color, PlayerBoardFacadeImpl.create(resourceMarket, pool, START_MONEY));
+            boards.put(color, PlayerBoardFacadeImpl.create(resourceMarket, pool, towns, START_MONEY));
         }
 
         final CheckAndBumpStep step = new CheckAndBumpStepImpl(towns, resourceMarket, plantMarket, players);

@@ -117,6 +117,22 @@ public class PlayerBoardFacadeImplTest {
     }
 
     /**
+     * A plant set that could supply more towns than the player owns pays only for the built towns (rulebook p. 6).
+     */
+    @Test
+    public void creditsIncomeOnlyForThePlayersBuiltTowns() {
+        MoneyFake money = new MoneyFake(10);
+        ResourcesFake resources = new ResourcesFake();
+        resources.respondWith(Variant.success(5));
+
+        Optional<RequestError> error = facade(money, new PlantsFake(), resources, new TownsFake(3))
+                .usePowerPlants(PlayerColor.RED, List.of(PLANT.number()), List.of(Resource.COAL));
+
+        assertEquals(Optional.empty(), error);
+        assertEquals(13, money.currentMoney());
+    }
+
+    /**
      * Failed plant use leaves the player's money unchanged.
      */
     @Test
@@ -175,7 +191,26 @@ public class PlayerBoardFacadeImplTest {
      */
     private static PlayerBoardFacade facade(final PlayerMoney money, final PlayerPowerPlants plants,
             final PlayerResources resources) {
-        return new PlayerBoardFacadeImpl(money, plants, resources);
+        return facade(money, plants, resources, new TownsFake(20));
+    }
+
+    /**
+     * Builds the facade under test with an explicit towns collaborator.
+     *
+     * @param money
+     *            the money fake
+     * @param plants
+     *            the power plants fake
+     * @param resources
+     *            the resources fake
+     * @param towns
+     *            the towns fake
+     *
+     * @return the facade under test
+     */
+    private static PlayerBoardFacade facade(final PlayerMoney money, final PlayerPowerPlants plants,
+            final PlayerResources resources, final Towns towns) {
+        return new PlayerBoardFacadeImpl(money, plants, resources, towns);
     }
 
     /**
@@ -263,6 +298,43 @@ public class PlayerBoardFacadeImplTest {
         public Variant<Integer, RequestError> usePowerPlants(final List<PowerPlantNumber> ppns,
                 final Map<Resource, Integer> resourcesToBurn) {
             return Variant.success(0);
+        }
+    }
+
+    /**
+     * Minimal fake for {@link Towns} that reports a fixed number of built houses.
+     */
+    private static final class TownsFake implements Towns {
+        private final int houses;
+
+        private TownsFake(final int houses) {
+            this.houses = houses;
+        }
+
+        @Override
+        public Variant<Integer, RequestError> buyHouses(final PlayerColor player, final List<String> townNames,
+                final int maxMoney) {
+            return Variant.success(0);
+        }
+
+        @Override
+        public int getNumberOfHouses(final PlayerColor player) {
+            return houses;
+        }
+
+        @Override
+        public int getMaxNumberOfHouses() {
+            return houses;
+        }
+
+        @Override
+        public void startStep2() {
+            // No-op fake.
+        }
+
+        @Override
+        public void startStep3() {
+            // No-op fake.
         }
     }
 

@@ -37,6 +37,11 @@ public class PlayerResourcesImplTest {
         }
 
         @Override
+        public int currentMoney() {
+            return balance;
+        }
+
+        @Override
         public boolean hasEnoughMoney(final int amount) {
             return balance >= amount;
         }
@@ -52,11 +57,6 @@ public class PlayerResourcesImplTest {
                 throw new AssertionError("Spent more money than the fake wallet holds");
             }
             balance -= amount;
-        }
-
-        @Override
-        public int getMoney() {
-            return balance;
         }
     }
 

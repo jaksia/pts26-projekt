@@ -1,0 +1,101 @@
+package sk.uniba.fmph.dcs.power_grid;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import java.util.List;
+
+import org.json.JSONObject;
+import org.junit.Test;
+
+/** Tests for {@link PlayerMoneyImpl}. */
+public class PlayerMoneyImplTest {
+
+    @Test
+    public void startsAtConfiguredBalance() {
+        PlayerMoneyImpl money = new PlayerMoneyImpl(50);
+
+        assertEquals(50, money.currentMoney());
+        assertEquals(50, PlayerMoneyImpl.STARTING_MONEY);
+    }
+
+    @Test
+    public void defaultConstructorStartsAtFifty() {
+        PlayerMoneyImpl money = new PlayerMoneyImpl();
+
+        assertEquals(50, money.currentMoney());
+    }
+
+    @Test
+    public void constructorRejectsNegativeStartingMoney() {
+        assertThrows(IllegalArgumentException.class, () -> new PlayerMoneyImpl(-1));
+    }
+
+    @Test
+    public void paysTheExactRulebookAmountForEverySupportedTownCount() {
+        List<Integer> expected = List.of(10, 22, 33, 44, 54, 64, 73, 82, 90, 98, 105, 112, 118, 124, 129, 134, 138, 142,
+                145, 148, 150);
+
+        for (int towns = 0; towns <= 20; towns++) {
+            PlayerMoneyImpl money = new PlayerMoneyImpl(0);
+            money.receiveMoney(towns);
+            assertEquals("towns=" + towns, expected.get(towns).intValue(), money.currentMoney());
+        }
+    }
+
+    @Test
+    public void receiveMoneyAddsToTheCurrentBalance() {
+        PlayerMoneyImpl money = new PlayerMoneyImpl(5);
+
+        money.receiveMoney(0);
+
+        assertEquals(15, money.currentMoney());
+    }
+
+    @Test
+    public void checksAndSpendsExactAmounts() {
+        PlayerMoneyImpl money = new PlayerMoneyImpl(50);
+
+        assertTrue(money.hasEnoughMoney(50));
+        assertFalse(money.hasEnoughMoney(51));
+        assertThrows(IllegalArgumentException.class, () -> money.hasEnoughMoney(-1));
+        assertEquals(50, money.currentMoney());
+
+        money.spendMoney(50);
+        assertEquals(0, money.currentMoney());
+    }
+
+    @Test
+    public void rejectedSpendLeavesBalanceUnchanged() {
+        PlayerMoneyImpl money = new PlayerMoneyImpl(20);
+
+        assertThrows(IllegalArgumentException.class, () -> money.spendMoney(21));
+        assertEquals(20, money.currentMoney());
+
+        assertThrows(IllegalArgumentException.class, () -> money.spendMoney(-1));
+        assertEquals(20, money.currentMoney());
+    }
+
+    @Test
+    public void receiveMoneyClampsAboveTheRulebookTable() {
+        PlayerMoneyImpl money = new PlayerMoneyImpl(50);
+
+        money.receiveMoney(21);
+
+        assertEquals(200, money.currentMoney());
+        assertThrows(IllegalArgumentException.class, () -> money.receiveMoney(-1));
+        assertEquals(200, money.currentMoney());
+    }
+
+    @Test
+    public void serializesOnlyTheCurrentBalanceAsJson() {
+        PlayerMoneyImpl money = new PlayerMoneyImpl(73);
+
+        JSONObject state = new JSONObject(money.toString());
+
+        assertFalse(state.has("color"));
+        assertEquals(73, state.getInt("currentMoney"));
+    }
+}

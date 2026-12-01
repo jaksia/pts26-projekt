@@ -153,7 +153,7 @@ public class BureaucracyImplTest {
         }
 
         @Override
-        public int outstandingMoney() {
+        public int currentMoney() {
             return 0;
         }
 

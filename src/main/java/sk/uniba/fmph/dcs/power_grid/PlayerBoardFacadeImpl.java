@@ -18,6 +18,7 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
     private final PlayerMoney money;
     private final PlayerPowerPlants plants;
     private final PlayerResources resources;
+    private final Towns towns;
 
     /**
      * Creates a facade over the supplied player components.
@@ -28,19 +29,23 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
      *            the player's power plants
      * @param resources
      *            the player's stored resources
+     * @param towns
+     *            the map component that owns the player's built houses
      *
      * @throws NullPointerException
      *             if any collaborator is {@code null}
      */
     public PlayerBoardFacadeImpl(final PlayerMoney money, final PlayerPowerPlants plants,
-            final PlayerResources resources) {
+            final PlayerResources resources, final Towns towns) {
         Objects.requireNonNull(money, "money can not be null");
         Objects.requireNonNull(plants, "plants can not be null");
         Objects.requireNonNull(resources, "resources can not be null");
+        Objects.requireNonNull(towns, "towns can not be null");
 
         this.money = money;
         this.plants = plants;
         this.resources = resources;
+        this.towns = towns;
     }
 
     /**
@@ -54,18 +59,20 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
      *            shared resource market
      * @param pool
      *            shared resource pool
+     * @param towns
+     *            shared map component that owns the built houses
      * @param startingMoney
      *            the player's initial Elektro
      *
      * @return a board ready for play
      */
-    public static PlayerBoardFacadeImpl create(final ResourceMarket market, final ResourcePool pool,
+    public static PlayerBoardFacadeImpl create(final ResourceMarket market, final ResourcePool pool, final Towns towns,
             final int startingMoney) {
-        final PlayerMoney money = new PlaceholderPlayerMoney(startingMoney);
+        final PlayerMoney money = new PlayerMoneyImpl(startingMoney);
         final PlayerPowerPlants plants = new PlayerPowerPlantsImpl(new StoreResourcesImpl(), new UsePowerPlantsImpl(),
                 new MaximumNumberOfUsablePowerPlantsImpl());
         final PlayerResources resources = new PlayerResourcesImpl(market, money, plants, pool);
-        return new PlayerBoardFacadeImpl(money, plants, resources);
+        return new PlayerBoardFacadeImpl(money, plants, resources, towns);
     }
 
     /**
@@ -84,8 +91,8 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
      * @return the available amount of money
      */
     @Override
-    public int outstandingMoney() {
-        return money.getMoney();
+    public int currentMoney() {
+        return money.currentMoney();
     }
 
     /**
@@ -146,6 +153,9 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
     @Override
     public boolean receivePowerPlant(final PowerPlant plant, final int price) {
         Objects.requireNonNull(plant, "plant must not be null");
+        if (!money.hasEnoughMoney(price)) {
+            throw new IllegalArgumentException("Not enough money for power plant " + plant.number());
+        }
         boolean withinLimit = plants.receivePowerPlant(plant);
         spendMoney(price);
         return withinLimit;
@@ -190,7 +200,11 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
     }
 
     /**
-     * Uses power plants in a normal bureaucracy turn and credits the income from supplied cities.
+     * Uses power plants in a normal bureaucracy turn and credits the income from supplied towns.
+     * <p>
+     * A plant set may be able to supply more towns than the player owns. Only the built towns are paid for; surplus
+     * electricity is wasted (rulebook p. 6).
+     * </p>
      *
      * @param player
      *            the player using the plants
@@ -213,9 +227,11 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
         if (resourcesToBurn.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("resourcesToBurn must not contain null values");
         }
+        // Read the built-town count before burning resources so a failed lookup cannot leave the board half-updated.
+        final int builtTowns = towns.getNumberOfHouses(player);
         switch (resources.usePowerPlants(ppns, resourcesToBurn)) {
             case Variant.Success<Integer, RequestError> success -> {
-                money.receiveMoney(success.value());
+                money.receiveMoney(Math.min(success.value(), builtTowns));
                 return Optional.empty();
             }
             case Variant.Failure<Integer, RequestError> error -> {
@@ -241,7 +257,7 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
     @Override
     public String state() {
         final Map<Resource, Integer> counts = resources.getResources();
-        final StringBuilder builder = new StringBuilder("{\"money\":").append(money.getMoney());
+        final StringBuilder builder = new StringBuilder("{\"money\":").append(money.currentMoney());
 
         builder.append(",\"resources\":{");
         boolean first = true;

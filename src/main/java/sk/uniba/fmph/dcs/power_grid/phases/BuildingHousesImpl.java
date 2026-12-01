@@ -77,7 +77,7 @@ public final class BuildingHousesImpl implements BuildingHouses {
         }
 
         if (!townNames.isEmpty()) {
-            final int money = board.outstandingMoney();
+            final int money = board.currentMoney();
             final Variant<Integer, RequestError> result = towns.buyHouses(player, townNames, money);
 
             if (result instanceof Variant.Failure<Integer, RequestError> failure) {

@@ -10,7 +10,7 @@ public interface PlayerBoardFacade {
 
     PowerPlantNumber bestPowerPlantNumber();
 
-    int outstandingMoney();
+    int currentMoney();
 
     void spendMoney(int amount);
 

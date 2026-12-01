@@ -6,6 +6,13 @@ package sk.uniba.fmph.dcs.power_grid;
 public interface PlayerMoney {
 
     /**
+     * Returns the player's current balance.
+     *
+     * @return the available amount of money
+     */
+    int currentMoney();
+
+    /**
      * Checks whether the player can afford an amount.
      *
      * @param amount
@@ -16,11 +23,15 @@ public interface PlayerMoney {
     boolean hasEnoughMoney(int amount);
 
     /**
-     * Credits the income earned from a number of supplied cities. The implementation converts the city count to money
-     * using the payment table kept in Towns.
+     * Credits the income earned from a number of supplied towns. The implementation converts the town count to money
+     * using the payment table from the payment summary card (rulebook p. 6; 0 towns still pay 10).
+     * <p>
+     * The caller passes the number of towns actually supplied, never more than the player has built. Surplus
+     * electricity is wasted and is not paid for (rulebook p. 6). The board facade applies this clamp.
+     * </p>
      *
      * @param numberOfTowns
-     *            the number of supplied cities, not the amount of money
+     *            the number of supplied towns, not the amount of money
      */
     void receiveMoney(int numberOfTowns);
 
@@ -31,11 +42,4 @@ public interface PlayerMoney {
      *            the amount to spend
      */
     void spendMoney(int amount);
-
-    /**
-     * Returns the player's current balance.
-     *
-     * @return the available amount of money
-     */
-    int getMoney();
 }

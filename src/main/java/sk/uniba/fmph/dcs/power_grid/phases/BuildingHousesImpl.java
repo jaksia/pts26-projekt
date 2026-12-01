@@ -13,6 +13,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * Tracks building turns and the game-end threshold while delegating construction to {@link Towns}.
+ */
 public final class BuildingHousesImpl implements BuildingHouses {
     private final Map<PlayerColor, PlayerBoardFacade> boards;
     private final Towns towns;
@@ -23,6 +26,14 @@ public final class BuildingHousesImpl implements BuildingHouses {
     private boolean active;
     private boolean gameEnding;
 
+    /**
+     * Creates the building phase for the supplied boards and map.
+     *
+     * @param boards
+     *            the boards used to check budgets and charge construction costs, indexed by player
+     * @param towns
+     *            the map component that owns the houses and connection costs
+     */
     public BuildingHousesImpl(final Map<PlayerColor, PlayerBoardFacade> boards, final Towns towns) {
         Objects.requireNonNull(boards, "boards must not be null");
         Objects.requireNonNull(towns, "towns must not be null");

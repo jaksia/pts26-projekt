@@ -11,7 +11,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Test;
 
 /**
@@ -197,7 +200,8 @@ public class PlayerBoardFacadeImplTest {
     }
 
     /**
-     * State uses the fixed key order and sorts plant numbers even when the collaborator returns them unsorted.
+     * State reports money, all resource counts and sorted plant numbers even when the collaborator returns them
+     * unsorted.
      */
     @Test
     public void stateReportsMoneyResourcesAndSortedPowerPlants() {
@@ -207,10 +211,19 @@ public class PlayerBoardFacadeImplTest {
         ResourcesFake resources = new ResourcesFake();
         resources.stored = Map.of(Resource.COAL, 2, Resource.GARBAGE, 1);
 
-        String state = facade(money, plants, resources).state();
+        JSONObject state = new JSONObject(facade(money, plants, resources).state());
 
-        assertEquals("{\"money\":12,\"resources\":{\"coal\":2,\"oil\":0,\"garbage\":1,\"uranium\":0},"
-                + "\"powerPlants\":[3,7]}", state);
+        assertEquals(12, state.getInt("money"));
+        JSONObject stored = state.getJSONObject("resources");
+        assertEquals(Set.of("coal", "oil", "garbage", "uranium"), stored.keySet());
+        assertEquals(2, stored.getInt("coal"));
+        assertEquals(0, stored.getInt("oil"));
+        assertEquals(1, stored.getInt("garbage"));
+        assertEquals(0, stored.getInt("uranium"));
+        JSONArray powerPlants = state.getJSONArray("powerPlants");
+        assertEquals(2, powerPlants.length());
+        assertEquals(3, powerPlants.getInt(0));
+        assertEquals(7, powerPlants.getInt(1));
     }
 
     /**
@@ -218,10 +231,16 @@ public class PlayerBoardFacadeImplTest {
      */
     @Test
     public void stateHandlesEmptyPlantsAndResources() {
-        String state = facade(new MoneyFake(0), new PlantsFake(), new ResourcesFake()).state();
+        JSONObject state = new JSONObject(facade(new MoneyFake(0), new PlantsFake(), new ResourcesFake()).state());
 
-        assertEquals("{\"money\":0,\"resources\":{\"coal\":0,\"oil\":0,\"garbage\":0,\"uranium\":0},"
-                + "\"powerPlants\":[]}", state);
+        assertEquals(0, state.getInt("money"));
+        JSONObject stored = state.getJSONObject("resources");
+        assertEquals(Set.of("coal", "oil", "garbage", "uranium"), stored.keySet());
+        assertEquals(0, stored.getInt("coal"));
+        assertEquals(0, stored.getInt("oil"));
+        assertEquals(0, stored.getInt("garbage"));
+        assertEquals(0, stored.getInt("uranium"));
+        assertEquals(0, state.getJSONArray("powerPlants").length());
     }
 
     /**

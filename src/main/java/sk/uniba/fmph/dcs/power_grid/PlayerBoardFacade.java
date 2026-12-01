@@ -61,9 +61,10 @@ public interface PlayerBoardFacade {
     /**
      * Serializes the player board into a JSON object fragment.
      * <p>
-     * Keys are emitted in a fixed order: {@code money}, {@code resources}, {@code powerPlants}. The resource object
-     * always contains all four resource types, and plant numbers are sorted ascending. The result is a raw JSON
-     * fragment meant to be embedded directly into a larger serialized game state, not quoted as a string.
+     * The object contains {@code money}, {@code resources} and {@code powerPlants}; the resource object always contains
+     * all four resource types, and plant numbers are sorted ascending. Keys are currently emitted in that order, but
+     * key order is not part of the JSON contract. The result is a raw JSON fragment meant to be embedded directly into
+     * a larger serialized game state, not quoted as a string.
      * </p>
      *
      * @return the serialized state of this player board

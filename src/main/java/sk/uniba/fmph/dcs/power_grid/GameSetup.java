@@ -71,12 +71,14 @@ public interface GameSetup {
      *            the power plant market
      * @param resourceMarket
      *            the resource market
+     * @param towns
+     *            the towns and their houses
      * @param boards
      *            the player boards
      */
     record Result(List<PlayerColor> initialPlayerOrder, String mapName, Set<Integer> areas, DeterminePlayerOrder order,
             AuctionPowerPlants auction, BuyingResources buyingResources, BuildingHouses buildingHouses,
             Bureaucracy bureaucracy, CheckAndBumpStep step, PowerPlantMarket plantMarket, ResourceMarket resourceMarket,
-            Map<PlayerColor, PlayerBoardFacade> boards) {
+            Towns towns, Map<PlayerColor, PlayerBoardFacade> boards) {
     }
 }

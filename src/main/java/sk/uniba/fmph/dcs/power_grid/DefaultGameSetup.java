@@ -79,7 +79,7 @@ public final class DefaultGameSetup implements GameSetup {
         return new GameSetup.Result(order.reorder(), map.name(), Set.copyOf(areas), order, auction,
                 new BuyingResourcesImpl(boards), new BuildingHousesImpl(boards, towns),
                 new BureaucracyImpl(boards, resourceMarket, plantMarket, step), step, plantMarket, resourceMarket,
-                Collections.unmodifiableMap(boards));
+                towns, Collections.unmodifiableMap(boards));
     }
 
     private static int areaCount(final int players) {

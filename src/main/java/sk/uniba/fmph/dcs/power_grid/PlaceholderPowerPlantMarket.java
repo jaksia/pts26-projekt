@@ -47,4 +47,9 @@ public final class PlaceholderPowerPlantMarket implements PowerPlantMarket {
     public void startStep3() {
         // No-op placeholder.
     }
+
+    @Override
+    public String toString() {
+        return "{\"top\":[],\"bottom\":[]}";
+    }
 }

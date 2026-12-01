@@ -31,5 +31,18 @@ public interface GameController {
     Optional<RequestError> usePowerPlants(PlayerColor player, List<PowerPlantNumber> ppns,
             List<Resource> resourcesToBurn);
 
+    /**
+     * Returns a JSON object string describing the current game state.
+     * <p>
+     * The keys {@code gamePhase}, {@code step}, {@code playerOrder}, {@code map}, {@code areas},
+     * {@code resourceMarket}, {@code towns}, {@code powerPlantMarket} and {@code players} are always present. While a
+     * phase is active, the state also contains a {@code phaseState} JSON object. At {@code GAME_END},
+     * {@code phaseState} is omitted and {@code gameResult} is an array of winning colour names instead. Before the
+     * first move ({@code NOT_STARTED}) every section is empty and neither {@code phaseState} nor {@code gameResult} is
+     * present.
+     * </p>
+     *
+     * @return the serialized game state
+     */
     String getState();
 }

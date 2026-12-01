@@ -61,7 +61,7 @@ final class ResourcePoolFake implements InterfaceResourcePoolResourceMarket {
 
     @Override
     public String getStateString() {
-        return JSONObject.quote("FakePool");
+        return "{}";
     }
 }
 

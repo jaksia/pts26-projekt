@@ -150,11 +150,16 @@ public final class ResourceMarket {
         }
     }
 
+    /**
+     * Serializes the market as a raw JSON object fragment: four resource counts and a nested {@code pool} object.
+     *
+     * @return the serialized market state
+     */
     @Override
     public String toString() {
         return "{\"coal\":" + resources.get(Resource.COAL) + ",\"oil\":" + resources.get(Resource.OIL) + ",\"garbage\":"
                 + resources.get(Resource.GARBAGE) + ",\"uranium\":" + resources.get(Resource.URANIUM) + ",\"pool\":"
-                + pool.toString() + "}";
+                + pool.getStateString() + "}";
     }
 
     private static Map<Resource, Integer> count(final List<Resource> list) {

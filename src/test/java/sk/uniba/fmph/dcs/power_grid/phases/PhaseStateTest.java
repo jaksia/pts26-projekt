@@ -57,7 +57,7 @@ public class PhaseStateTest {
         assertEquals("BLUE", state.getJSONArray("turnOrder").getString(0));
         assertEquals("RED", state.getJSONArray("turnOrder").getString(1));
         assertTrue(state.getJSONObject("details").isEmpty());
-        assertBoards(state);
+        assertFalse(state.has("players"));
     }
 
     @Test
@@ -84,7 +84,7 @@ public class PhaseStateTest {
         assertTrue(state.getBoolean("active"));
         assertEquals("BLUE", state.getString("currentPlayer"));
         assertEquals("BLUE", state.getJSONArray("turnOrder").getString(0));
-        assertBoards(state);
+        assertFalse(state.has("players"));
     }
 
     @Test
@@ -98,15 +98,7 @@ public class PhaseStateTest {
         assertTrue(state.getBoolean("active"));
         assertEquals("RED", state.getString("currentPlayer"));
         assertEquals("RED", state.getJSONArray("turnOrder").getString(0));
-        assertBoards(state);
-    }
-
-    private void assertBoards(final JSONObject state) {
-        JSONObject players = state.getJSONObject("players");
-        assertEquals(2, players.length());
-        assertEquals(12, players.getJSONObject("RED").getInt("money"));
-        assertEquals(2, players.getJSONObject("BLUE").getJSONObject("resources").getInt("coal"));
-        assertEquals(7, players.getJSONObject("BLUE").getJSONArray("powerPlants").getInt(1));
+        assertFalse(state.has("players"));
     }
 
     private static ResourceMarket market() {
@@ -128,7 +120,7 @@ public class PhaseStateTest {
         }
 
         @Override
-        public int outstandingMoney() {
+        public int currentMoney() {
             return 12;
         }
 

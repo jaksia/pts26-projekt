@@ -33,6 +33,8 @@ import sk.uniba.fmph.dcs.power_grid.phases.PhaseStatus;
  */
 public class GameControllerImplTest {
 
+    private static final String BOARD_STATE = "{\"money\":0,\"resources\":{\"coal\":1,\"oil\":0,"
+            + "\"garbage\":0,\"uranium\":0},\"powerPlants\":[3]}";
     private static final PowerPlantNumber PLANT = new PowerPlantNumber(3);
     private static final List<PlayerColor> PLAYERS = List.of(PlayerColor.RED, PlayerColor.YELLOW, PlayerColor.BLUE);
     private static final GameSetup.Config CONFIG = new GameSetup.Config(3, MapGraph.germany(), Set.of(1, 2, 3),
@@ -160,8 +162,9 @@ public class GameControllerImplTest {
         assertEquals("GAME_END", state.getString("gamePhase"));
         assertEquals("YELLOW", state.getJSONArray("gameResult").getString(0));
         assertFalse(state.has("phaseState"));
-        assertEquals("{\"Aachen\":[\"RED\"]}", state.getString("towns"));
-        assertEquals("{\"top\":[3],\"bottom\":[4]}", state.getString("powerPlantMarket"));
+        assertEquals("RED", state.getJSONObject("towns").getJSONArray("Aachen").getString(0));
+        assertEquals(3, state.getJSONObject("powerPlantMarket").getJSONArray("top").getInt(0));
+        assertEquals(4, state.getJSONObject("powerPlantMarket").getJSONArray("bottom").getInt(0));
         assertTrue(fixture.controller().buyResources(PlayerColor.RED, List.of()).isPresent());
     }
 
@@ -189,24 +192,63 @@ public class GameControllerImplTest {
 
         JSONObject state = new JSONObject(fixture.controller().getState());
         assertEquals("AUCTION_POWER_PLANTS", state.getString("gamePhase"));
+        assertFalse(state.has("gameResult"));
         assertEquals(1, state.getInt("step"));
         assertEquals(PLAYERS.size(), state.getJSONArray("playerOrder").length());
         assertEquals("RED", state.getJSONArray("playerOrder").getString(0));
-        assertEquals(PLAYERS.size(), state.getJSONArray("players").length());
+        JSONObject players = state.getJSONObject("players");
+        assertEquals(PLAYERS.size(), players.length());
+        JSONObject red = players.getJSONObject("RED");
+        assertEquals(0, red.getInt("money"));
+        assertEquals(1, red.getJSONObject("resources").getInt("coal"));
+        assertEquals(3, red.getJSONArray("powerPlants").getInt(0));
         assertEquals(0, state.getJSONArray("areas").length());
-        assertEquals("auction", state.getString("phaseState"));
-        assertEquals("{\"Aachen\":[\"RED\"]}", state.getString("towns"));
-        assertEquals("{\"top\":[3],\"bottom\":[4]}", state.getString("powerPlantMarket"));
+        JSONObject phaseState = state.getJSONObject("phaseState");
+        assertEquals("AUCTION_POWER_PLANTS", phaseState.getString("phase"));
+        assertTrue(phaseState.getBoolean("active"));
+        assertEquals("RED", state.getJSONObject("towns").getJSONArray("Aachen").getString(0));
+        assertEquals(3, state.getJSONObject("powerPlantMarket").getJSONArray("top").getInt(0));
+        assertEquals(4, state.getJSONObject("powerPlantMarket").getJSONArray("bottom").getInt(0));
     }
 
     @Test
-    public void notStartedStateReportsEmptyMarkets() {
+    public void notStartedStateReportsEmptySections() {
         Fixture fixture = new Fixture();
 
         JSONObject state = new JSONObject(fixture.controller.getState());
         assertEquals("NOT_STARTED", state.getString("gamePhase"));
-        assertEquals("{}", state.getString("towns"));
-        assertEquals("{}", state.getString("powerPlantMarket"));
+        assertTrue(state.getJSONObject("resourceMarket").isEmpty());
+        assertTrue(state.getJSONObject("towns").isEmpty());
+        assertTrue(state.getJSONObject("powerPlantMarket").isEmpty());
+        assertTrue(state.getJSONObject("players").isEmpty());
+        assertFalse(state.has("phaseState"));
+        assertFalse(state.has("gameResult"));
+    }
+
+    @Test
+    public void phaseStateFromImplementedPhaseIsEmbeddedAsJsonObject() {
+        GameControllerImpl controller = new GameControllerImpl(3, MapGraph.germany(), Set.of(1, 2, 3));
+        controller.selectPowerPlantToBid(PlayerColor.RED, PLANT, 1);
+
+        JSONObject phaseState = new JSONObject(controller.getState()).getJSONObject("phaseState");
+
+        assertEquals("BUY_RESOURCES", phaseState.getString("phase"));
+        assertTrue(phaseState.getBoolean("active"));
+        assertEquals(PLAYERS.size(), phaseState.getJSONArray("turnOrder").length());
+        assertTrue(phaseState.getJSONObject("details").isEmpty());
+    }
+
+    @Test
+    public void blankPhaseStateIsReportedAsEmptyObject() {
+        Fixture fixture = new Fixture();
+        fixture.auction().setState("");
+        fixture.board(PlayerColor.RED).setAboveLimit(true);
+
+        fixture.controller().selectPowerPlantToBid(PlayerColor.RED, PLANT, 1);
+
+        JSONObject state = new JSONObject(fixture.controller().getState());
+        assertEquals("AUCTION_POWER_PLANTS", state.getString("gamePhase"));
+        assertTrue(state.getJSONObject("phaseState").isEmpty());
     }
 
     @Test
@@ -261,7 +303,7 @@ public class GameControllerImplTest {
         }
 
         assertEquals("AUCTION_POWER_PLANTS", phase(controller));
-        assertEquals(3, new JSONObject(controller.getState()).getJSONArray("players").length());
+        assertEquals(3, new JSONObject(controller.getState()).getJSONObject("players").length());
     }
 
     private static String phase(final GameControllerImpl controller) {
@@ -403,6 +445,8 @@ public class GameControllerImplTest {
         private Variant<PhaseStatus, RequestError> removeResult = Variant.success(PhaseStatus.PHASE_CONTINUES);
         private Runnable onSuccessfulRemove = () -> {
         };
+        private String state = "{\"phase\":\"AUCTION_POWER_PLANTS\",\"active\":true,"
+                + "\"turnOrder\":[],\"currentPlayer\":null,\"details\":{}}";
         private int startCalls;
         private int removeCalls;
 
@@ -416,6 +460,10 @@ public class GameControllerImplTest {
 
         void setOnSuccessfulRemove(final Runnable onSuccessfulRemove) {
             this.onSuccessfulRemove = onSuccessfulRemove;
+        }
+
+        void setState(final String state) {
+            this.state = state;
         }
 
         void runOnSuccessfulRemove() {
@@ -468,7 +516,7 @@ public class GameControllerImplTest {
 
         @Override
         public String getState() {
-            return "auction";
+            return state;
         }
     }
 
@@ -697,7 +745,7 @@ public class GameControllerImplTest {
 
         @Override
         public String state() {
-            return "{}";
+            return BOARD_STATE;
         }
     }
 }

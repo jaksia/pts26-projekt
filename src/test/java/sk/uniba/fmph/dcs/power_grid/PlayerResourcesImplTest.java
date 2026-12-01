@@ -88,7 +88,7 @@ public class PlayerResourcesImplTest {
 
         @Override
         public String getStateString() {
-            return "\"pool\"";
+            return "{}";
         }
 
         @Override

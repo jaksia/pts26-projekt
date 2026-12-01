@@ -71,6 +71,8 @@ public interface GameSetup {
      *            the power plant market
      * @param resourceMarket
      *            the resource market
+     * @param towns
+     *            the towns and their houses
      * @param boards
      *            the player boards
      */

@@ -112,6 +112,6 @@ public final class BuyingResourcesImpl implements BuyingResources {
 
     @Override
     public String getState() {
-        return PhaseStateJson.state("BUY_RESOURCES", active, turnOrder, currentPlayer(), boards);
+        return PhaseStateJson.state("BUY_RESOURCES", active, turnOrder, currentPlayer());
     }
 }

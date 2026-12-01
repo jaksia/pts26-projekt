@@ -104,7 +104,7 @@ public final class BureaucracyImpl implements Bureaucracy {
 
     @Override
     public String getState() {
-        return PhaseStateJson.state("BUREAUCRACY", active, turnOrder, currentPlayer(), boards);
+        return PhaseStateJson.state("BUREAUCRACY", active, turnOrder, currentPlayer());
     }
 
     private PlayerColor currentPlayer() {

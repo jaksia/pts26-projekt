@@ -164,8 +164,9 @@ public final class GameControllerImpl implements GameController {
         // Reading state must not start a game; only a player action may call setup.
         if (game == null) {
             return new JSONObject().put("gamePhase", "NOT_STARTED").put("step", 1).put("playerOrder", new JSONArray())
-                    .put("map", "").put("areas", new JSONArray()).put("resourceMarket", "{}").put("towns", "{}")
-                    .put("powerPlantMarket", "{}").put("players", new JSONArray()).toString();
+                    .put("map", "").put("areas", new JSONArray()).put("resourceMarket", new JSONObject())
+                    .put("towns", new JSONObject()).put("powerPlantMarket", new JSONObject())
+                    .put("players", new JSONObject()).toString();
         }
 
         final JSONObject state = new JSONObject();
@@ -189,11 +190,17 @@ public final class GameControllerImpl implements GameController {
             state.put("phaseState", currentPhaseState());
         }
 
-        state.put("resourceMarket", resourceMarket.toString());
-        state.put("towns", towns.toString());
-        state.put("powerPlantMarket", powerPlantMarket.toString());
-        final JSONArray players = new JSONArray();
-        boardsByColor.values().forEach(players::put);
+        state.put("resourceMarket", new JSONObject(resourceMarket.toString()));
+        state.put("towns", new JSONObject(towns.toString()));
+        state.put("powerPlantMarket", new JSONObject(powerPlantMarket.toString()));
+
+        final JSONObject players = new JSONObject();
+        for (PlayerColor color : PlayerColor.values()) {
+            final PlayerBoardFacade board = boardsByColor.get(color);
+            if (board != null) {
+                players.put(color.name(), new JSONObject(board.state()));
+            }
+        }
         state.put("players", players);
         return state.toString();
     }
@@ -345,14 +352,24 @@ public final class GameControllerImpl implements GameController {
         startAuction();
     }
 
-    private String currentPhaseState() {
-        return switch (gamePhase) {
+    /**
+     * Returns the current phase state as a JSON object, ready for direct embedding into the top-level game state.
+     * <p>
+     * Phases serialize their own state as a JSON object string. An empty state (for example the current no-op auction)
+     * is reported as an empty object so that {@code phaseState} always has one stable type.
+     * </p>
+     *
+     * @return the serialized phase state
+     */
+    private JSONObject currentPhaseState() {
+        final String phaseState = switch (gamePhase) {
             case AUCTION_POWER_PLANTS -> auctionPowerPlants.getState();
             case BUY_RESOURCES -> buyingResources.getState();
             case BUY_HOUSES -> buildingHouses.getState();
             case BUREAUCRACY -> bureaucracy.getState();
             case GAME_END -> "";
         };
+        return phaseState == null || phaseState.isBlank() ? new JSONObject() : new JSONObject(phaseState);
     }
 
     private static <T> T require(final T value, final String name) {

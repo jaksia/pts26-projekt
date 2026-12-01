@@ -243,9 +243,10 @@ public final class PlayerBoardFacadeImpl implements PlayerBoardFacade {
     /**
      * Serializes this board into a deterministic JSON object fragment.
      * <p>
-     * The key order is fixed to {@code money}, {@code resources}, {@code powerPlants}. All four resource counts are
-     * always present and plant numbers are sorted ascending. The result is a raw fragment, suitable for direct
-     * embedding into a larger game state JSON object:
+     * The object contains {@code money}, {@code resources} and {@code powerPlants}. All four resource counts are always
+     * present and plant numbers are sorted ascending. Keys are currently emitted in that order, but key order is not
+     * part of the JSON contract. The result is a raw fragment, suitable for direct embedding into a larger game state
+     * JSON object:
      * </p>
      *
      * <pre>

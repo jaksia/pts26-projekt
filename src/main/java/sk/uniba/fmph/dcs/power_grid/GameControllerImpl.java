@@ -86,6 +86,11 @@ public final class GameControllerImpl implements GameController {
     }
 
     @Override
+    public int numberOfPlayers() {
+        return config.numberOfPlayers();
+    }
+
+    @Override
     public Optional<RequestError> selectPowerPlantToBid(final PlayerColor player, final PowerPlantNumber ppn,
             final int firstBid) {
         ensureStarted();

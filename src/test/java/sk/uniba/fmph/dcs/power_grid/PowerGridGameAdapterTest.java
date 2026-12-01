@@ -265,6 +265,11 @@ public class PowerGridGameAdapterTest {
         private List<PowerPlantNumber> plants;
 
         @Override
+        public int numberOfPlayers() {
+            return PlayerColor.values().length;
+        }
+
+        @Override
         public Optional<RequestError> selectPowerPlantToBid(final PlayerColor player, final PowerPlantNumber ppn,
                 final int firstBid) {
             calls++;

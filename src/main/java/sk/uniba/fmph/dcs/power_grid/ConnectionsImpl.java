@@ -31,7 +31,6 @@ public final class ConnectionsImpl implements Connections {
 
     private final Map<String, Integer> index = new HashMap<>();
     private final int[][] dist;
-    private final List<Edge> edges;
 
     /**
      * Builds the graph and precomputes shortest paths between all pairs of cities.
@@ -40,7 +39,6 @@ public final class ConnectionsImpl implements Connections {
      *            undirected connections; repeated pairs keep the cheapest cost
      */
     public ConnectionsImpl(final List<Edge> distances) {
-        this.edges = List.copyOf(distances);
         for (Edge edge : distances) {
             if (!index.containsKey(edge.cityA())) {
                 index.put(edge.cityA(), index.size());
@@ -108,12 +106,6 @@ public final class ConnectionsImpl implements Connections {
             connected.add(city);
         }
         return total;
-    }
-
-    @Override
-    public List<MetropolisPair> metropolisPairs() {
-        return edges.stream().filter(edge -> edge.cost() == 0)
-                .map(edge -> new MetropolisPair(edge.cityA(), edge.cityB())).toList();
     }
 
     private String requireKnown(final String city) {

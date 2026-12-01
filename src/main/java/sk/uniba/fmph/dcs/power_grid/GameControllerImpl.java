@@ -3,6 +3,7 @@ package sk.uniba.fmph.dcs.power_grid;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
@@ -229,9 +230,9 @@ public final class GameControllerImpl implements GameController {
         mapName = require(parts.mapName(), "mapName");
         areas = Set.copyOf(require(parts.areas(), "areas"));
         playerOrder = List.copyOf(require(parts.initialPlayerOrder(), "initialPlayerOrder"));
-        game = parts;
 
         startAuction();
+        game = parts;
         return parts;
     }
 
@@ -248,9 +249,21 @@ public final class GameControllerImpl implements GameController {
         if (result instanceof Variant.Failure<PhaseStatus, RequestError> failure) {
             return Optional.of(failure.error());
         }
-        if (boardsByColor.get(player).isAbovePowerPlantLimit()) {
+
+        // A bidding action may be performed by a player who passes while another player wins the auction, so the
+        // over-limit gate must inspect every board rather than only the acting player's board.
+        PlayerColor playerNeedingRemoval = null;
+        for (Map.Entry<PlayerColor, PlayerBoardFacade> entry : boardsByColor.entrySet()) {
+            if (entry.getValue().isAbovePowerPlantLimit()) {
+                if (playerNeedingRemoval != null) {
+                    throw new IllegalStateException("Multiple players are above the power plant limit.");
+                }
+                playerNeedingRemoval = entry.getKey();
+            }
+        }
+        if (playerNeedingRemoval != null) {
             // Keep the phase result; the transition happens after the forced removal.
-            pendingRemovalPlayer = player;
+            pendingRemovalPlayer = playerNeedingRemoval;
             pendingAuctionResult = result;
             return Optional.empty();
         }

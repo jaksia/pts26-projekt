@@ -83,15 +83,17 @@ public final class PowerGridGameAdapter implements PowerGridRulesGameInterface {
      * @return the serialized state on success, or the error from conversion or the controller
      */
     private Variant<SerializedGameState, RequestError> execute(final Supplier<Optional<RequestError>> action) {
+        final Optional<RequestError> error;
         try {
-            final Optional<RequestError> error = action.get();
-            if (error.isPresent()) {
-                return Variant.failure(error.get());
-            }
-            return Variant.success(new SerializedGameState(controller.getState()));
+            error = action.get();
         } catch (IllegalArgumentException exception) {
             return Variant.failure(new RequestError(exception.getMessage()));
         }
+
+        if (error.isPresent()) {
+            return Variant.failure(error.get());
+        }
+        return Variant.success(new SerializedGameState(controller.getState()));
     }
 
     /**

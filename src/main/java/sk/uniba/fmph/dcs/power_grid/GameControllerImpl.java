@@ -34,6 +34,8 @@ import sk.uniba.fmph.dcs.power_grid.phases.PhaseStatus;
  */
 public final class GameControllerImpl implements GameController {
 
+    private static final int NUCLEAR_POWER_PLANT_NUMBER = 39;
+
     private final GameSetup setup;
     private final GameSetup.Config config;
 
@@ -94,7 +96,8 @@ public final class GameControllerImpl implements GameController {
     public Optional<RequestError> selectPowerPlantToBid(final PlayerColor player, final PowerPlantNumber ppn,
             final int firstBid) {
         ensureStarted();
-        return auctionAction(player, () -> auctionPowerPlants.selectPowerPlantToBid(player, ppn, firstBid));
+        return auctionAction(player, () -> auctionPowerPlants.selectPowerPlantToBid(player, ppn, firstBid),
+                () -> applyNuclearPhaseOut(ppn));
     }
 
     @Override
@@ -242,6 +245,12 @@ public final class GameControllerImpl implements GameController {
     }
 
     private Optional<RequestError> auctionAction(final PlayerColor player, final PhaseAction action) {
+        return auctionAction(player, action, () -> {
+        });
+    }
+
+    private Optional<RequestError> auctionAction(final PlayerColor player, final PhaseAction action,
+            final Runnable afterSuccess) {
         final Optional<RequestError> rejection = checkAction(GamePhase.AUCTION_POWER_PLANTS, player);
         if (rejection.isPresent()) {
             return rejection;
@@ -254,6 +263,7 @@ public final class GameControllerImpl implements GameController {
         if (result instanceof Variant.Failure<PhaseStatus, RequestError> failure) {
             return Optional.of(failure.error());
         }
+        afterSuccess.run();
 
         // A bidding action may be performed by a player who passes while another player wins the auction, so the
         // over-limit gate must inspect every board rather than only the acting player's board.
@@ -273,6 +283,12 @@ public final class GameControllerImpl implements GameController {
             return Optional.empty();
         }
         return advance(result);
+    }
+
+    private void applyNuclearPhaseOut(final PowerPlantNumber ppn) {
+        if (ppn != null && ppn.number() == NUCLEAR_POWER_PLANT_NUMBER && MapGraph.germany().name().equals(mapName)) {
+            resourceMarket.disableUraniumRefill();
+        }
     }
 
     private Optional<RequestError> perform(final GamePhase expected, final PlayerColor player,

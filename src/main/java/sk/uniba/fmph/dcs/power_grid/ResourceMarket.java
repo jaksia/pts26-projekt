@@ -17,6 +17,7 @@ public final class ResourceMarket {
     private final InterfaceResourcePoolResourceMarket pool;
     private final Map<Resource, List<Integer>> expandedPrices = new EnumMap<>(Resource.class);
     private final Map<Integer, Map<Resource, Integer>> refillingPattern = new HashMap<>();
+    private boolean uraniumRefillDisabled;
 
     public ResourceMarket(final InterfaceResourcePoolResourceMarket pool, final List<Resource> startingResources,
             final Map<Integer, Map<Resource, Integer>> refillingPattern) {
@@ -76,8 +77,19 @@ public final class ResourceMarket {
         step = 3;
     }
 
+    /**
+     * Permanently stops uranium refills, as after Germany's nuclear power plant 39 is bought. Existing uranium tokens
+     * stay in the market and can still be bought and burned. Calling this more than once has no additional effect.
+     */
+    public void disableUraniumRefill() {
+        uraniumRefillDisabled = true;
+    }
+
     public void refill() {
         for (Resource resource : Resource.values()) {
+            if (resource == Resource.URANIUM && uraniumRefillDisabled) {
+                continue;
+            }
             int refillCount = refillingPattern.get(step).get(resource);
             List<Resource> request = new ArrayList<>(refillCount);
             for (int i = 0; i < refillCount; i++) {

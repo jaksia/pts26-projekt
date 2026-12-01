@@ -11,9 +11,10 @@ import java.util.List;
  * must leave the board unchanged.
  * </p>
  * <p>
- * The per-city house limit and price depend on the step: Step 1 allows one player per city (first house 10), Step 2
- * allows two (second house 15), and Step 3 allows three (third house 20). The component also enforces the finite house
- * supply and knows whether a city exists.
+ * The step determines how many different players may have a house in a city: one in Step 1, two in Step 2, and three in
+ * Step 3. The price belongs to the house being added, not to the step: the first house costs 10 Elektro, the second 15,
+ * and the third 20, so first and second houses can still be built in later steps. The component also enforces the
+ * finite house supply and knows whether a city exists.
  * </p>
  */
 public interface Towns {
@@ -60,12 +61,12 @@ public interface Towns {
     int getMaxNumberOfHouses();
 
     /**
-     * Starts step 2; the limit of one house per city is unchanged.
+     * Starts step 2; a city may now hold up to two houses from two different players.
      */
     void startStep2();
 
     /**
-     * Starts step 3, allowing a second house in a city.
+     * Starts step 3; a city may now hold up to three houses from three different players.
      */
     void startStep3();
 

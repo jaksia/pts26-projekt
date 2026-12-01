@@ -119,6 +119,22 @@ public class ResourceMarketTest {
     }
 
     @Test
+    public void testDisableUraniumRefillSkipsUraniumAtEveryStep() {
+        market.disableUraniumRefill();
+        // Repeated calls are harmless.
+        market.disableUraniumRefill();
+
+        market.refill();
+        checkStateString(1, 3, 10, 0);
+        market.startStep2();
+        market.refill();
+        checkStateString(9, 5, 10, 0);
+        market.startStep3();
+        market.refill();
+        checkStateString(9, 7, 10, 0);
+    }
+
+    @Test
     public void testRefillWithNotEnoughResources() {
         checkStateString(1, 1, 1, 0);
         market.refill();

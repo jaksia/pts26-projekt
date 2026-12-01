@@ -120,6 +120,11 @@ public class GameControllerImplTest {
         assertEquals(2, fixture.auction().startCalls());
         assertEquals(PLAYERS, fixture.bureaucracy().lastOrder());
         assertEquals("AUCTION_POWER_PLANTS", phase(fixture.controller()));
+
+        fixture.auction().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        assertTrue(fixture.controller().selectPowerPlantToBid(PlayerColor.RED, PLANT, 1).isEmpty());
+        assertEquals(3, fixture.order().reorderCalls());
+        assertEquals(2, fixture.buying().startCalls());
     }
 
     @Test

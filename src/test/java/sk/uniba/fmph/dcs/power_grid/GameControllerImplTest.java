@@ -67,6 +67,45 @@ public class GameControllerImplTest {
     }
 
     @Test
+    public void selectingNuclearPlantOnGermanyDisablesUraniumRefill() {
+        Fixture fixture = new Fixture(uraniumRefillMarket());
+
+        finishRound(fixture, new PowerPlantNumber(39));
+
+        assertEquals(0, uranium(fixture));
+    }
+
+    @Test
+    public void selectingOtherPlantKeepsUraniumRefill() {
+        Fixture fixture = new Fixture(uraniumRefillMarket());
+
+        finishRound(fixture, PLANT);
+
+        assertEquals(1, uranium(fixture));
+    }
+
+    @Test
+    public void failedNuclearSelectionDoesNotDisableUraniumRefill() {
+        Fixture fixture = new Fixture(uraniumRefillMarket());
+        fixture.auction().setResult(Variant.failure(new RequestError("bid too low")));
+
+        assertTrue(
+                fixture.controller().selectPowerPlantToBid(PlayerColor.RED, new PowerPlantNumber(39), 1).isPresent());
+        finishRound(fixture, PLANT);
+
+        assertEquals(1, uranium(fixture));
+    }
+
+    @Test
+    public void nuclearPlantOnOtherMapKeepsUraniumRefill() {
+        Fixture fixture = new Fixture(MapGraph.usa().name(), uraniumRefillMarket());
+
+        finishRound(fixture, new PowerPlantNumber(39));
+
+        assertEquals(1, uranium(fixture));
+    }
+
+    @Test
     public void overLimitWinGatesTheAuctionAndDefersPhaseEnd() {
         Fixture fixture = new Fixture();
         fixture.auction().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
@@ -310,6 +349,22 @@ public class GameControllerImplTest {
         return new JSONObject(controller.getState()).getString("gamePhase");
     }
 
+    private static int uranium(final Fixture fixture) {
+        return new JSONObject(fixture.controller().getState()).getJSONObject("resourceMarket").getInt("uranium");
+    }
+
+    private static void finishRound(final Fixture fixture, final PowerPlantNumber selectedPlant) {
+        fixture.auction().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        fixture.buying().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        fixture.building().setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+        fixture.refillOnUsePowerPlants();
+
+        assertTrue(fixture.controller().selectPowerPlantToBid(PlayerColor.RED, selectedPlant, 1).isEmpty());
+        assertTrue(fixture.controller().buyResources(PlayerColor.RED, List.of()).isEmpty());
+        assertTrue(fixture.controller().buyHouses(PlayerColor.RED, List.of()).isEmpty());
+        assertTrue(fixture.controller().usePowerPlants(PlayerColor.RED, List.of(), List.of()).isEmpty());
+    }
+
     /** Builds the controller with a fake setup holding all phase collaborators. */
     private static final class Fixture {
         private final FakeOrder order = new FakeOrder();
@@ -320,16 +375,26 @@ public class GameControllerImplTest {
         private final FakeStep step = new FakeStep();
         private final FakePlantMarket plantMarket = new FakePlantMarket();
         private final Map<PlayerColor, FakeBoard> boards = new EnumMap<>(PlayerColor.class);
+        private final ResourceMarket market;
         private final FakeSetup setup;
         private final GameControllerImpl controller;
 
         Fixture() {
+            this(MapGraph.germany().name(), emptyMarket());
+        }
+
+        Fixture(final ResourceMarket market) {
+            this(MapGraph.germany().name(), market);
+        }
+
+        Fixture(final String mapName, final ResourceMarket market) {
             for (PlayerColor color : PLAYERS) {
                 boards.put(color, new FakeBoard());
             }
+            this.market = market;
             auction.setOnSuccessfulRemove(() -> boards.get(PlayerColor.RED).setAboveLimit(false));
-            setup = new FakeSetup(() -> new GameSetup.Result(order.reorder(), "fake", Set.of(), order, auction, buying,
-                    building, bureaucracy, step, plantMarket, emptyMarket(), new FakeTowns(),
+            setup = new FakeSetup(() -> new GameSetup.Result(order.reorder(), mapName, Set.of(), order, auction, buying,
+                    building, bureaucracy, step, plantMarket, market, new FakeTowns(),
                     new EnumMap<PlayerColor, PlayerBoardFacade>(boards)));
             controller = new GameControllerImpl(setup, CONFIG);
         }
@@ -370,6 +435,15 @@ public class GameControllerImplTest {
             return controller;
         }
 
+        ResourceMarket market() {
+            return market;
+        }
+
+        void refillOnUsePowerPlants() {
+            bureaucracy.setResult(Variant.success(PhaseStatus.PHASE_ENDS));
+            bureaucracy.onUsePowerPlants(market::refill);
+        }
+
         FakeBoard board(final PlayerColor player) {
             return boards.get(player);
         }
@@ -385,6 +459,19 @@ public class GameControllerImplTest {
             noRefill.put(stepNumber, new EnumMap<>(none));
         }
         return new ResourceMarket(new PlaceholderResourcePool(), List.of(), noRefill);
+    }
+
+    private static ResourceMarket uraniumRefillMarket() {
+        final Map<Integer, Map<Resource, Integer>> pattern = new HashMap<>();
+        for (int stepNumber = 1; stepNumber <= 3; stepNumber++) {
+            final Map<Resource, Integer> amounts = new EnumMap<>(Resource.class);
+            amounts.put(Resource.COAL, 0);
+            amounts.put(Resource.OIL, 0);
+            amounts.put(Resource.GARBAGE, 0);
+            amounts.put(Resource.URANIUM, 1);
+            pattern.put(stepNumber, amounts);
+        }
+        return new ResourceMarket(new FullPool(), List.of(), pattern);
     }
 
     /** Calls the supplied builder once, on the first player action. */
@@ -523,11 +610,17 @@ public class GameControllerImplTest {
     /** One fake serves all three non-auction phases. */
     private static final class FakePhase implements BuyingResources, BuildingHouses, Bureaucracy {
         private Variant<PhaseStatus, RequestError> result = Variant.success(PhaseStatus.PHASE_CONTINUES);
+        private Runnable onUsePowerPlants = () -> {
+        };
         private int startCalls;
         private List<PlayerColor> lastOrder = List.of();
 
         void setResult(final Variant<PhaseStatus, RequestError> result) {
             this.result = result;
+        }
+
+        void onUsePowerPlants(final Runnable action) {
+            this.onUsePowerPlants = action;
         }
 
         int startCalls() {
@@ -558,6 +651,7 @@ public class GameControllerImplTest {
         @Override
         public Variant<PhaseStatus, RequestError> usePowerPlants(final PlayerColor player,
                 final List<PowerPlantNumber> ppns, final List<Resource> resourcesToBurn) {
+            onUsePowerPlants.run();
             return result;
         }
 
@@ -746,6 +840,29 @@ public class GameControllerImplTest {
         @Override
         public String state() {
             return BOARD_STATE;
+        }
+    }
+
+    /** Resource pool that can always satisfy refill requests. */
+    private static final class FullPool implements InterfaceResourcePoolResourceMarket {
+        @Override
+        public boolean canTakeResourcesFromStorageSpace(final List<Resource> resources) {
+            return false;
+        }
+
+        @Override
+        public void getFromStorageSpace(final List<Resource> resources) {
+            throw new AssertionError("Unexpected storage request.");
+        }
+
+        @Override
+        public List<Resource> takeResources(final List<Resource> resources) {
+            return List.copyOf(resources);
+        }
+
+        @Override
+        public String getStateString() {
+            return "{}";
         }
     }
 }

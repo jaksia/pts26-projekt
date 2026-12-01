@@ -54,6 +54,7 @@ public final class GameControllerImpl implements GameController {
     private List<PlayerColor> playerOrder = List.of();
     private PlayerColor pendingRemovalPlayer;
     private Variant<PhaseStatus, RequestError> pendingAuctionResult;
+    private boolean firstRoundOrderDetermined;
 
     /**
      * Creates a game on one of the official maps; setup still waits for the first move.
@@ -308,6 +309,11 @@ public final class GameControllerImpl implements GameController {
         // A Step 3 card drawn in the auction takes effect immediately.
         if (powerPlantMarket.isStep3Start()) {
             checkAndBumpStep.checkAndBumpToStep3();
+        }
+        // The first round starts with a random order; after its auction the order is determined once more (p. 5).
+        if (!firstRoundOrderDetermined) {
+            firstRoundOrderDetermined = true;
+            playerOrder = List.copyOf(determinePlayerOrder.reorder());
         }
         gamePhase = GamePhase.BUY_RESOURCES;
         // BuyingResourcesImpl reverses the order itself; pass the current order unchanged.

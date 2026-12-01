@@ -6,12 +6,14 @@ import java.util.List;
  * Owns the houses standing on the map.
  * <p>
  * A town order is checked and priced here: every house has a base price, connecting a newly used city adds the cost
- * reported by {@link Connections}, and the first city of a player's network is free. The given city order is used as
- * written; it is never reordered to make a cheaper network. A rejected order must leave the board unchanged.
+ * reported by {@link Connections}, and the first house of a network still pays the normal 10-Elektro building-space
+ * price. The given city order is used as written; it is never reordered to make a cheaper network. A rejected order
+ * must leave the board unchanged.
  * </p>
  * <p>
- * The per-city house limit depends on the game step. Step 2 still allows one house per city; {@link #startStep3()}
- * raises the limit to two. The component also enforces the finite house supply and knows whether a city exists.
+ * The per-city house limit and price depend on the step: Step 1 allows one player per city (first house 10), Step 2
+ * allows two (second house 15), and Step 3 allows three (third house 20). The component also enforces the finite house
+ * supply and knows whether a city exists.
  * </p>
  */
 public interface Towns {
@@ -58,12 +60,12 @@ public interface Towns {
     int getMaxNumberOfHouses();
 
     /**
-     * Starts step 2; the limit of one house per city is unchanged.
+     * Starts step 2, allowing a second house in a city (15 Elektro).
      */
     void startStep2();
 
     /**
-     * Starts step 3, allowing a second house in a city.
+     * Starts step 3, allowing a third house in a city (20 Elektro).
      */
     void startStep3();
 }

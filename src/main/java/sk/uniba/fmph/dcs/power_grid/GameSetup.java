@@ -40,7 +40,40 @@ public interface GameSetup {
         }
     }
 
-    // Objects the controller drives or reads while running the game.
+    /**
+     * Objects the controller drives or reads while running the game.
+     * <p>
+     * {@code initialPlayerOrder} must be the result of the first {@link DeterminePlayerOrder#reorder()} call on the
+     * same {@code DeterminePlayerOrder} instance passed as {@code order}. The controller calls {@code reorder()} again
+     * after the first auction; if the two values are not paired, that call would shuffle instead of ranking players by
+     * their plants.
+     * </p>
+     *
+     * @param initialPlayerOrder
+     *            the first player order
+     * @param mapName
+     *            the selected map name
+     * @param areas
+     *            the selected playing-zone areas
+     * @param order
+     *            the player-order component
+     * @param auction
+     *            the auction phase
+     * @param buyingResources
+     *            the buy-resources phase
+     * @param buildingHouses
+     *            the build-houses phase
+     * @param bureaucracy
+     *            the bureaucracy phase
+     * @param step
+     *            the step tracker
+     * @param plantMarket
+     *            the power plant market
+     * @param resourceMarket
+     *            the resource market
+     * @param boards
+     *            the player boards
+     */
     record Result(List<PlayerColor> initialPlayerOrder, String mapName, Set<Integer> areas, DeterminePlayerOrder order,
             AuctionPowerPlants auction, BuyingResources buyingResources, BuildingHouses buildingHouses,
             Bureaucracy bureaucracy, CheckAndBumpStep step, PowerPlantMarket plantMarket, ResourceMarket resourceMarket,

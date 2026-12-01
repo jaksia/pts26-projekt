@@ -52,7 +52,7 @@ public final class DefaultGameSetup implements GameSetup {
         final List<PlayerColor> colors = List.copyOf(Arrays.asList(PlayerColor.values()).subList(0, players));
 
         // Shared state: phases and boards all look at the same market and pool.
-        final PlaceholderResourcePool pool = new PlaceholderResourcePool();
+        final ResourcePool pool = new ResourcePoolImpl(initialSupply(), "usa".equalsIgnoreCase(map.name()));
         final ResourceMarket resourceMarket = new ResourceMarket(pool, startingMarketTokens(),
                 refillingPattern(players));
         final PowerPlantMarket plantMarket = new PlaceholderPowerPlantMarket();
@@ -98,6 +98,16 @@ public final class DefaultGameSetup implements GameSetup {
         tokens.addAll(Collections.nCopies(9, Resource.GARBAGE));
         tokens.addAll(Collections.nCopies(2, Resource.URANIUM));
         return tokens;
+    }
+
+    /**
+     * Returns the resource tokens that remain in the common supply after the initial market placement.
+     *
+     * @return supply counts by resource type
+     */
+    private static Map<Resource, Integer> initialSupply() {
+        // The market starts with 24 coal, 18 oil, 9 garbage and 2 uranium; the physical totals are 24/24/24/12.
+        return Map.of(Resource.COAL, 0, Resource.OIL, 6, Resource.GARBAGE, 15, Resource.URANIUM, 10);
     }
 
     private static Map<Integer, Map<Resource, Integer>> refillingPattern(final int players) {

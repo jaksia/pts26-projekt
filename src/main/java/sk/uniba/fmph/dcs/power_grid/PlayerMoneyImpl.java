@@ -46,7 +46,11 @@ public final class PlayerMoneyImpl implements PlayerMoney {
         }
         // The payment table ends at 20 towns / 150 Elektro (rulebook p. 6). Normal play cannot exceed it (the
         // game-end thresholds are 14-18 towns, p. 8), so clamp defensively instead of throwing from a public operation.
-        currentMoney += PAYMENTS.get(Math.min(numberOfTowns, PAYMENTS.size() - 1));
+        final long updated = (long) currentMoney + PAYMENTS.get(Math.min(numberOfTowns, PAYMENTS.size() - 1));
+        if (updated > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Money balance overflow");
+        }
+        currentMoney = (int) updated;
     }
 
     @Override

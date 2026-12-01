@@ -105,11 +105,10 @@ public final class PowerGridGameAdapter implements PowerGridRulesGameInterface {
      * @return the color at that ordinal
      */
     private PlayerColor toPlayer(final int playerId) {
-        final PlayerColor[] colors = PlayerColor.values();
-        if (playerId < 0 || playerId >= colors.length) {
+        if (playerId < 0 || playerId >= controller.numberOfPlayers()) {
             throw new IllegalArgumentException("Unknown player id: " + playerId);
         }
-        return colors[playerId];
+        return PlayerColor.values()[playerId];
     }
 
     /**

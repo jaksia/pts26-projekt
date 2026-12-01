@@ -56,6 +56,9 @@ public final class ResourcePoolImpl implements ResourcePool {
         this.supply = copy(supply);
         this.storage = copy(Map.of());
         this.usa = usa;
+        if (usa && this.supply.get(Resource.COAL) != 0) {
+            throw new IllegalArgumentException("USA coal supply must start empty; all coal tokens start on the market");
+        }
         requireTotals(this.supply, this.storage);
     }
 

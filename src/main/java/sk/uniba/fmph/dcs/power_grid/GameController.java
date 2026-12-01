@@ -14,6 +14,13 @@ import java.util.Optional;
  */
 public interface GameController {
 
+    /**
+     * Returns the number of players in this game.
+     *
+     * @return the number of players
+     */
+    int numberOfPlayers();
+
     Optional<RequestError> selectPowerPlantToBid(PlayerColor player, PowerPlantNumber ppn, int firstBid);
 
     Optional<RequestError> doNotWantPowerPlant(PlayerColor player);

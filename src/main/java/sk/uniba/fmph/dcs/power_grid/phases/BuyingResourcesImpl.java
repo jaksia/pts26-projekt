@@ -28,7 +28,7 @@ public final class BuyingResourcesImpl implements BuyingResources {
      * Creates a buying phase over the supplied player boards.
      *
      * @param boards
-     *            boards indexed by player colour
+     *            boards indexed by player color
      */
     public BuyingResourcesImpl(final Map<PlayerColor, PlayerBoardFacade> boards) {
         Objects.requireNonNull(boards, "boards must not be null");

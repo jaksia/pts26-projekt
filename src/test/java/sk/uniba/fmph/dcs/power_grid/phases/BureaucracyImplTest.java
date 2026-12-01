@@ -12,6 +12,7 @@ import java.util.Optional;
 import org.junit.Test;
 
 import sk.uniba.fmph.dcs.power_grid.CheckAndBumpStep;
+import sk.uniba.fmph.dcs.power_grid.CheckAndBumpStepImpl;
 import sk.uniba.fmph.dcs.power_grid.InterfaceResourcePoolResourceMarket;
 import sk.uniba.fmph.dcs.power_grid.PlayerBoardFacade;
 import sk.uniba.fmph.dcs.power_grid.PlayerColor;
@@ -24,7 +25,7 @@ import sk.uniba.fmph.dcs.power_grid.ResourceMarket;
 import sk.uniba.fmph.dcs.power_grid.Variant;
 
 /**
- * Solitary unit tests for the normal {@link BureaucracyImpl} phase.
+ * Tests for the normal {@link BureaucracyImpl} phase.
  */
 public class BureaucracyImplTest {
 
@@ -33,8 +34,7 @@ public class BureaucracyImplTest {
     private static final List<Resource> FUEL = List.of(Resource.COAL);
 
     /**
-     * The last player's successful turn pays nothing extra here, burns the plants through the board, and refreshes both
-     * markets before the phase ends.
+     * The last player's successful turn delegates plant use to the board and refreshes both markets.
      */
     @Test
     public void normalPhaseUsesPlantsAndRefreshesMarketsAtEnd() {
@@ -76,6 +76,8 @@ public class BureaucracyImplTest {
 
         assertEquals(PhaseStatus.PHASE_CONTINUES,
                 status(fixture.bureaucracy.usePowerPlants(PlayerColor.RED, PLANTS, FUEL)));
+        assertEquals(0, fixture.pool.takeCalls);
+        assertEquals(0, fixture.plantMarket.prepareNextTurnCalls);
         assertEquals(PhaseStatus.PHASE_ENDS,
                 status(fixture.bureaucracy.usePowerPlants(PlayerColor.BLUE, PLANTS, FUEL)));
         assertEquals(1, fixture.board(PlayerColor.RED).usePowerPlantsCalls);
@@ -96,6 +98,36 @@ public class BureaucracyImplTest {
         assertEquals(1, fixture.board(PlayerColor.RED).usePowerPlantsCalls);
         assertEquals(0, fixture.pool.takeCalls);
         assertEquals(0, fixture.plantMarket.prepareNextTurnCalls);
+    }
+
+    @Test
+    public void startsStepTwoPaysIncomeAndRefillsWithSpentFuel() {
+        List<PlayerColor> order = List.of(PlayerColor.RED, PlayerColor.BLUE, PlayerColor.YELLOW);
+        PhaseTestSetup setup = new PhaseTestSetup(order);
+        setup.towns().setHouses(PlayerColor.RED, 1);
+        setup.towns().setHouses(PlayerColor.BLUE, 7);
+        PlayerBoardFacade red = setup.boards().get(PlayerColor.RED);
+        red.receivePowerPlant(new PowerPlant(POWER_PLANT_NUMBER, FUEL, 1, 2), 0);
+        assertEquals(Optional.empty(), red.buyResources(FUEL));
+        PlantMarketFake plantMarket = new PlantMarketFake();
+        CheckAndBumpStep step = new CheckAndBumpStepImpl(setup.towns(), setup.market(), plantMarket, order.size());
+        Bureaucracy phase = new BureaucracyImpl(setup.boards(), setup.market(), plantMarket, step);
+
+        phase.startPhase(order);
+        assertEquals(2, step.getStep());
+        assertEquals(1, plantMarket.startStep2Calls);
+        assertEquals(Variant.success(PhaseStatus.PHASE_CONTINUES), phase.usePowerPlants(PlayerColor.RED, PLANTS, FUEL));
+        assertEquals(64, red.currentMoney());
+        assertEquals(0, red.numberOfSuppliableCities());
+        assertEquals(Optional.empty(), setup.market().getPrice(List.of(Resource.COAL, Resource.COAL)));
+
+        assertEquals(Variant.success(PhaseStatus.PHASE_CONTINUES),
+                phase.usePowerPlants(PlayerColor.BLUE, List.of(), List.of()));
+        assertEquals(60, setup.boards().get(PlayerColor.BLUE).currentMoney());
+        assertEquals(Variant.success(PhaseStatus.PHASE_ENDS),
+                phase.usePowerPlants(PlayerColor.YELLOW, List.of(), List.of()));
+        assertEquals(Optional.of(16), setup.market().getPrice(List.of(Resource.COAL, Resource.COAL)));
+        assertEquals(1, plantMarket.prepareNextTurnCalls);
     }
 
     @SuppressWarnings("unchecked")
@@ -233,6 +265,7 @@ public class BureaucracyImplTest {
 
     private static final class PlantMarketFake implements PowerPlantMarket {
         private int prepareNextTurnCalls;
+        private int startStep2Calls;
 
         @Override
         public Optional<RequestError> canTakePowerPlant(final PowerPlantNumber ppn, final int price) {
@@ -266,7 +299,7 @@ public class BureaucracyImplTest {
 
         @Override
         public void startStep2() {
-            // no-op
+            startStep2Calls++;
         }
 
         @Override

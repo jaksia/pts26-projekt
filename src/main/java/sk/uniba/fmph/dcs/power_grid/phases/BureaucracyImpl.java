@@ -16,6 +16,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+/**
+ * Coordinates production and market updates while the player boards handle fuel and income.
+ */
 public final class BureaucracyImpl implements Bureaucracy {
     private final Map<PlayerColor, PlayerBoardFacade> boards;
     private final ResourceMarket market;
@@ -26,6 +29,18 @@ public final class BureaucracyImpl implements Bureaucracy {
     private int currentIndex;
     private boolean active;
 
+    /**
+     * Creates the regular Bureaucracy phase.
+     *
+     * @param boards
+     *            player boards, indexed by colour
+     * @param market
+     *            the resource market to refill after all production turns
+     * @param powerPlantMarket
+     *            the power plant market to update after the refill
+     * @param checkAndBumpStep
+     *            the tracker that checks for Step 2 at phase start
+     */
     public BureaucracyImpl(final Map<PlayerColor, PlayerBoardFacade> boards, final ResourceMarket market,
             final PowerPlantMarket powerPlantMarket, final CheckAndBumpStep checkAndBumpStep) {
         Objects.requireNonNull(boards, "boards must not be null");

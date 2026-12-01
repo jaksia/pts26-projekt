@@ -11,6 +11,9 @@ import sk.uniba.fmph.dcs.power_grid.PlayerColor;
 import sk.uniba.fmph.dcs.power_grid.PlayerBoardFacade;
 import sk.uniba.fmph.dcs.power_grid.Towns;
 
+/**
+ * Orders players and uses the highest-numbered owned plant to break exact final-score ties.
+ */
 public final class DeterminePlayerOrderImpl implements DeterminePlayerOrder {
 
     private final List<PlayerColor> players;
@@ -19,12 +22,33 @@ public final class DeterminePlayerOrderImpl implements DeterminePlayerOrder {
     private final Random rng;
     private boolean orderAlreadySet = false;
 
-    // the constructor receives random to be able to reproduce the same order
+    /**
+     * Creates the ordering phase with a fresh random source for the initial shuffle.
+     *
+     * @param players
+     *            the participating players
+     * @param boards
+     *            the boards used to read plants, production capacity and money
+     * @param towns
+     *            the map used to count connected cities
+     */
     public DeterminePlayerOrderImpl(final List<PlayerColor> players, final Map<PlayerColor, PlayerBoardFacade> boards,
             final Towns towns) {
         this(players, boards, towns, new Random());
     }
 
+    /**
+     * Creates the ordering phase with an injectable random source for the initial shuffle.
+     *
+     * @param players
+     *            the participating players
+     * @param boards
+     *            the boards used to read plants, production capacity and money
+     * @param towns
+     *            the map used to count connected cities
+     * @param rng
+     *            the random source for the initial order
+     */
     public DeterminePlayerOrderImpl(final List<PlayerColor> players, final Map<PlayerColor, PlayerBoardFacade> boards,
             final Towns towns, final Random rng) {
         this.players = new ArrayList<>(players);
@@ -33,7 +57,6 @@ public final class DeterminePlayerOrderImpl implements DeterminePlayerOrder {
         this.rng = rng;
     }
 
-    // Order for next round, first call shuffles randomly (start)
     @Override
     public List<PlayerColor> reorder() {
         if (!orderAlreadySet) {
@@ -45,7 +68,6 @@ public final class DeterminePlayerOrderImpl implements DeterminePlayerOrder {
         return new ArrayList<>(players);
     }
 
-    // returns game result (the first is the winner)
     @Override
     public List<PlayerColor> gameResult() {
         List<PlayerColor> result = new ArrayList<>(players);
